@@ -4,6 +4,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_FILTER } from '@nestjs/core';
 import { AuthModule } from './api/modules/AuthModule';
 import { RoomsModule } from './api/modules/RoomsModule';
+import { PackagesModule } from './api/modules/PackageModule';
 import { AppDataSource } from './data-source';
 import { LogMiddleware } from './api/middlewares/LogMiddleware';
 import { CompressionMiddleware } from './api/middlewares/CompressionMiddleware';
@@ -24,6 +25,7 @@ import { env } from './env';
     ]),
     AuthModule,
     RoomsModule,
+    PackagesModule,
   ],
   providers: [
     {

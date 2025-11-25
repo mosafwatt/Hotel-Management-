@@ -3,6 +3,7 @@ import {User} from './api/models/User.entity';
 import {Rooms} from './api/models/Room.entity';
 import {RefreshToken} from './api/models/RefreshToken.entity';
 import {env} from './env';
+import { Package } from './api/models/Package.entity';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -13,7 +14,7 @@ export const AppDataSource = new DataSource({
   database: env.db.database,
   synchronize: env.db.synchronize,
   logging: env.db.logging,
-  entities: [User, RefreshToken, Rooms],
+  entities: [User, RefreshToken, Rooms, Package],
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
 });
