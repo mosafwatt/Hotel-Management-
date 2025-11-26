@@ -4,6 +4,9 @@ import {Rooms} from './api/models/Room.entity';
 import {RefreshToken} from './api/models/RefreshToken.entity';
 import {env} from './env';
 import { Package } from './api/models/Package.entity';
+import * as dotenv from 'dotenv';
+dotenv.config();
+
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -14,6 +17,9 @@ export const AppDataSource = new DataSource({
   database: env.db.database,
   synchronize: env.db.synchronize,
   logging: env.db.logging,
+    ssl: {
+      rejectUnauthorized: false,
+  },
   entities: [User, RefreshToken, Rooms, Package],
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
