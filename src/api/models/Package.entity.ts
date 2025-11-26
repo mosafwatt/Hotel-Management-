@@ -1,0 +1,58 @@
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+
+@Entity('packages')
+export class Package {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ name: 'description_en', type: 'varchar', length: 500 })
+  descriptionEn: string;
+
+  @Column({ name: 'description_ar', type: 'varchar', length: 500 })
+  descriptionAr: string;
+
+  @Column({ name: 'price_sar', type: 'decimal', precision: 10, scale: 2 })
+  priceSar: number;
+
+  @Column({ name: 'price_usd', type: 'decimal', precision: 10, scale: 2 })
+  priceUsd: number;
+
+  @Column({ name: 'currency_sar_ar', type: 'varchar', length: 20, default: 'ر.س' })
+  currencySarAr: string;
+
+  @Column({ name: 'currency_sar_en', type: 'varchar', length: 20, default: 'SAR' })
+  currencySarEn: string;
+
+  @Column({ name: 'currency_usd_ar', type: 'varchar', length: 20, default: 'دولار' })
+  currencyUSDAr: string;
+
+  @Column({ name: 'currency_usd_en', type: 'varchar', length: 20, default: 'USD' })
+  currencyUSDEn: string;
+
+  @Column({ name: 'image', type: 'varchar', length: 500 })
+  image: string;
+
+  @Column({ name: 'badge', type: 'varchar', length: 100, nullable: true })
+  badge: string;
+
+  @Column({ name: 'offer_kind_en', type: 'varchar', length: 255, nullable: true })
+  offerKindEn: string;
+
+  @Column({ name: 'offer_kind_ar', type: 'varchar', length: 255, nullable: true })
+  offerKindAr: string;
+
+  @Column({ name: 'packages_en', type: 'varchar', length: 500, nullable: true })
+  packagesEn: string;
+
+  @Column({ name: 'packages_ar', type: 'varchar', length: 500, nullable: true })
+  packagesAr: string;
+
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive: boolean;
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt: Date;
+}

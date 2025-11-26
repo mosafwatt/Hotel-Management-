@@ -1,0 +1,49 @@
+import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_FILTER } from '@nestjs/core';
+import { AuthModule } from './api/modules/AuthModule';
+import { RoomsModule } from './api/modules/RoomsModule';
+import { PackagesModule } from './api/modules/PackageModule';
+import { AppDataSource } from './data-source';
+import { LogMiddleware } from './api/middlewares/LogMiddleware';
+import { CompressionMiddleware } from './api/middlewares/CompressionMiddleware';
+import { SecurityMiddleware } from './api/middlewares/SecurityMiddleware';
+import { SecurityHstsMiddleware } from './api/middlewares/SecurityHstsMiddleware';
+import { SecurityNoCacheMiddleware } from './api/middlewares/SecurityNoCacheMiddleware';
+import { ErrorHandlerMiddleware } from './api/middlewares/ErrorHandlerMiddleware';
+import { env } from './env';
+
+@Module({
+  imports: [
+    TypeOrmModule.forRoot(AppDataSource.options),
+    ThrottlerModule.forRoot([
+      {
+        ttl: env.rateLimit.ttl * 1000,
+        limit: env.rateLimit.limit,
+      },
+    ]),
+    AuthModule,
+    RoomsModule,
+    PackagesModule,
+  ],
+  providers: [
+    {
+      provide: APP_FILTER,
+      useClass: ErrorHandlerMiddleware,
+    },
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(
+        LogMiddleware,
+        CompressionMiddleware,
+        SecurityMiddleware,
+        SecurityHstsMiddleware,
+        SecurityNoCacheMiddleware,
+      )
+      .forRoutes('*');
+  }
+}
