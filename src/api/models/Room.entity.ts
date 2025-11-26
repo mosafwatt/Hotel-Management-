@@ -11,6 +11,24 @@ import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateCol
         @Column({ name: 'name_ar', type: 'varchar', length: 255})
         nameAr: string;
 
+        @Column({ name: 'building', type: 'varchar', length:50})
+        building: string //el_souq or garden
+
+        @Column({ name: 'room_type', type: 'varchar', length:50})
+        roomType: string // 'single' , double or twin
+
+        @Column({ name: 'max_guests', type: 'int'})
+        maxGuests: number
+
+        @Column({ name: 'room_count', type: 'int', default: 1})
+        roomCount: number;
+
+        @Column({ name: 'is_available', type: 'boolean', default: true})
+        isAvailable: boolean;
+
+        @Column({ name: 'season', type: 'varchar', length: 20, default: 'medium'})
+        season: string; // low , high , medium
+
         @Column({ name: 'price_usd', type: 'decimal', precision: 10, scale: 2})
         priceUsd: number;
 

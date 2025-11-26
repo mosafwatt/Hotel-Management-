@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, UnauthorizedException, ConflictException, InternalServerErrorException,
+import { Injectable, BadRequestException, UnauthorizedException, ConflictException, InternalServerErrorException, NotFoundException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -13,6 +13,7 @@ import { CryptoUtils } from '../../utils/CryptoUtils';
 import { WhatsAppProvider } from '../../providers/WhatsAppProvider';
 import { env } from '../../env';
 import { Logger } from '../../lib/logger';
+import { ResetPasswordDto } from '../controllers/Auth/requests/ResetPasswordDto';
 
 @Injectable()
 export class AuthService {
@@ -187,6 +188,77 @@ export class AuthService {
     this.logger.info(`User logged out (single device): ${userId}`);
     return { message: 'Logout successful' };
   }
+
+  async forgotPassword(mobileNumber: string): Promise<{ message: string}>{
+    const user = await this.userRepository.findOne({ where: { mobileNumber }});
+      if (!user){
+        throw new NotFoundException('User not found with this mobile number');
+      }
+
+      if (!user.isVerified){
+        throw new BadRequestException('Please veerify aacount first')
+      }
+
+      // Generate OTP for password reset
+      const otpCode = generateOTP(6);
+      const otpExpiry = new Date(Date.now() + 10 * 60 * 1000); //10 mins
+
+      user.otpCode = otpCode;
+      user.otpExpiry = otpExpiry;
+      await this.userRepository.save(user)
+
+      // Send OTP via Whats app
+      try{
+        await this.whatsAppProvider.sendOTP(mobileNumber, otpCode);
+        this.logger.info('Password reset OTP sent to: ${mobileNumber}');
+      }catch (e){
+        this.logger.warn('Failed to send password reset OTP via Whats app',
+          { mobileNumber, error: e.message})
+      }
+
+      return { message: 'OTP sent successfully to your Whats app for password reset'};
+  }
+
+  async resetPassword(resetPasswordDto: ResetPasswordDto): Promise<{message: string }>{
+    const {mobileNumber, otp, newPassword, confirmPassword} = resetPasswordDto;
+
+    if(newPassword !== confirmPassword){
+      throw new BadRequestException('Passwords do not match');
+    }
+    const user = await this.userRepository.findOne({
+      where:{mobileNumber}
+    });
+    if(!user){
+      throw new NotFoundException('User not found');
+    }
+
+    if (!user.isVerified){
+      throw new BadRequestException('Account npt verified');
+    }
+
+    // Verify OTP
+    if (!user.otpExpiry || new Date() > user.otpExpiry){
+      throw new BadRequestException('OTP has expired');
+    }
+
+    //Hash new Password
+    const hashedPassword = await BcryptUtils.hash(newPassword)
+
+    // Update User password and clear OTP
+    user.password = hashedPassword
+    user.otpCode = null;
+    user.otpExpiry = null;
+    await this.userRepository.save(user);
+
+    // Revoke all refresh tokens for security
+    await this.refreshTokenRepository.update(
+      { userId: user.id},
+      { isRevoked: true}
+    );
+
+    return {message: 'password reset Successfully' };
+  }
+
 
   // INTERNAL: generate tokens and store hashed refresh token with real expiry from JWT
   private async generateTokens(userId: string, mobileNumber: string): Promise<{ accessToken: string; refreshToken: string }> {
