@@ -17,9 +17,6 @@ export const AppDataSource = new DataSource({
   database: env.db.database,
   synchronize: env.db.synchronize,
   logging: env.db.logging,
-    ssl: {
-      rejectUnauthorized: false,
-  },
   entities: [User, RefreshToken, Rooms, Package],
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
