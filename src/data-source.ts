@@ -20,5 +20,5 @@ export const AppDataSource = new DataSource({
   entities: [User, RefreshToken, Rooms, Package],
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
-  //ssl: env.db.sslMode === 'require' ? { rejectUnauthorized: false } : false,
+  ssl: env.db.sslMode === 'require' ? { rejectUnauthorized: false } : false,
 });

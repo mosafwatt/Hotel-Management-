@@ -35,7 +35,7 @@ export class CreateRoomDto {
   roomCount: number;
 
   @ApiProperty({ enum: Season, example: Season.HIGH})
-  @IsNumber()
+  @IsEnum(Season)
   @IsNotEmpty()
   season: Season;
 
