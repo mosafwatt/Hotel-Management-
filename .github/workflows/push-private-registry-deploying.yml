@@ -1,0 +1,53 @@
+name: Build & Push Backend Image (Private Registry)
+
+on:
+  workflow_run:
+    workflows: ["CI Test Security"]
+    types:
+      - completed
+
+jobs:
+  build-and-push:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    name: Build and Push Docker Image (Tagged by Commit SHA)
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to DigitalOcean Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: registry.digitalocean.com
+          username: ${{ secrets.DO_ACCESS_TOKEN }}
+          password: ${{ secrets.DO_ACCESS_TOKEN }}
+
+      - name: Build and push Docker image
+        id: build_push
+        run: |
+          IMAGE_NAME=registry.digitalocean.com/swipebay-registry/backend-booking-website
+          SHA_TAG=$(echo ${{ github.sha }} | cut -c1-7)
+
+          echo "Building image tagged with commit SHA: $SHA_TAG"
+          docker build -t $IMAGE_NAME:$SHA_TAG .
+          docker push $IMAGE_NAME:$SHA_TAG
+
+          echo "IMAGE_TAG=$SHA_TAG" >> $GITHUB_ENV
+
+      - name: Notify Slack (Success)
+        if: success()
+        run: |
+          curl -X POST -H 'Content-type: application/json' \
+          --data "{\"text\":\"✅ *Backend Docker image built & pushed successfully!*  \n• Repository: *${{ github.repository }}*\n• Branch: *${{ github.ref_name }}*\n• Tag: *${{ env.IMAGE_TAG }}*\n• Triggered by: *${{ github.actor }}*\"}" \
+          ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Notify Slack (Failure)
+        if: failure()
+        run: |
+          curl -X POST -H 'Content-type: application/json' \
+          --data "{\"text\":\"❌ *Backend image build or push failed!*  \nCheck the logs: <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}>\"}" \
+          ${{ secrets.SLACK_WEBHOOK_URL }}
+

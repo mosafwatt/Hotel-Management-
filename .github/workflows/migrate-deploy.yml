@@ -1,0 +1,79 @@
+name: Migrate & Deploy Backend
+
+on:
+  workflow_run:
+    workflows: ["Build & Push Backend Image (Private Registry)"]
+    types:
+      - completed
+
+jobs:
+  migrate-and-deploy:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: 'v1.30.0'
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBECONFIG_FILE }}" > ~/.kube/config
+          chmod 600 ~/.kube/config
+
+      - name: Run database migration job
+        run: |
+          IMAGE_TAG=$(echo ${{ github.event.workflow_run.head_sha }} | cut -c1-7)
+          IMAGE=registry.digitalocean.com/swipebay-registry/backend-booking-website:$IMAGE_TAG
+          NAMESPACE=backend
+
+          kubectl -n $NAMESPACE delete job backend-migration --ignore-not-found=true
+
+          kubectl -n $NAMESPACE apply -f - <<EOF
+          apiVersion: batch/v1
+          kind: Job
+          metadata:
+            name: backend-migration
+          spec:
+            ttlSecondsAfterFinished: 120
+            template:
+              spec:
+                restartPolicy: Never
+                containers:
+                  - name: migration
+                    image: $IMAGE
+                    command: ["npm", "run", "migration:run"]
+                    envFrom:
+                      - secretRef:
+                          name: backend-booking-secrets
+          EOF
+
+          kubectl -n $NAMESPACE wait --for=condition=complete job/backend-migration --timeout=200s
+
+      - name: Deploy new backend image
+        run: |
+          IMAGE_TAG=$(echo ${{ github.event.workflow_run.head_sha }} | cut -c1-7)
+          IMAGE=registry.digitalocean.com/swipebay-registry/backend-booking-website:$IMAGE_TAG
+
+          kubectl -n backend set image deployment/website-booking-backend-deployment cova-backendcontainer=$IMAGE --record
+          kubectl -n backend rollout status deployment/website-booking-backend-deployment
+
+      - name: Notify Slack (Success)
+        if: success()
+        run: |
+          IMAGE_TAG=$(echo ${{ github.event.workflow_run.head_sha }} | cut -c1-7)
+          curl -X POST -H 'Content-type: application/json' \
+          --data "{\"text\":\"✅ Backend migrated & deployed.\nImage: $IMAGE_TAG\"}" \
+          ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Notify Slack (Failure)
+        if: failure()
+        run: |
+          curl -X POST -H 'Content-type: application/json' \
+          --data "{\"text\":\"❌ Backend deploy failed.\"}" \
+          ${{ secrets.SLACK_WEBHOOK_URL }}
+
