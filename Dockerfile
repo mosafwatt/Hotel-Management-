@@ -1,4 +1,4 @@
-# ---------- 1) Base Builder Stage ----------
+# ---------- 1) Build Stage ----------
 FROM node:20-alpine AS builder
 
 WORKDIR /app
@@ -7,8 +7,7 @@ RUN apk add --no-cache python3 make g++
 
 COPY package*.json ./
 
-RUN npm config set legacy-peer-deps true
-RUN npm install --omit=dev --legacy-peer-deps
+RUN npm install --legacy-peer-deps
 
 COPY . .
 
@@ -17,7 +16,7 @@ RUN npm run build
 RUN npm prune --production
 
 
-# ---------- 2) Production Image ----------
+# ---------- 2) Production Stage ----------
 FROM node:20-alpine AS production
 
 WORKDIR /app
