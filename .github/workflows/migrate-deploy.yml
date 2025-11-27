@@ -59,7 +59,7 @@ jobs:
           IMAGE_TAG=$(echo ${{ github.event.workflow_run.head_sha }} | cut -c1-7)
           IMAGE=registry.digitalocean.com/swipebay-registry/backend-booking-website:$IMAGE_TAG
 
-          kubectl -n backend set image deployment/website-booking-backend-deployment cova-backendcontainer=$IMAGE --record
+          kubectl -n backend set image deployment/website-booking-backend-deployment backend-website=$IMAGE --record
           kubectl -n backend rollout status deployment/website-booking-backend-deployment
 
       - name: Notify Slack (Success)
