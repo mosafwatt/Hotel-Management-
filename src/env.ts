@@ -11,7 +11,7 @@ export const env = {
 
   app: {
     port: parseInt(process.env.PORT || '3000', 10),
-    apiPrefix: process.env.API_PREFIX || 'api/v1',
+    apiPrefix: process.env.API_PREFIX || 'api',
   },
 
 db: {
@@ -20,9 +20,10 @@ db: {
   port: parseInt(process.env.DB_PORT!, 10),
   username: process.env.DB_USERNAME,
   password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME, 
+  database: process.env.DB_NAME,
   synchronize: process.env.DB_SYNCHRONIZE === 'true',
   logging: process.env.DB_LOGGING === 'true',
+  sslMode: process.env.DB_SSLMODE || 'required',
 },
 
   jwt: {

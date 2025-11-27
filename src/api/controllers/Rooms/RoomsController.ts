@@ -1,8 +1,10 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers} from '@nestjs/common';
-import {ApiTags, ApiOperation, ApiResponse, ApiHeader} from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers, Query,} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery} from '@nestjs/swagger';
 import { RoomService } from '../../services/RoomService';
+import { Rooms } from '../../models/Room.entity';
 import { CreateRoomDto } from './requests/CreateRoomDto';
 import { UpdateRoomDto } from './requests/UpdateRoomDto';
+import { RoomSearchDto, Building, RoomType, Season, Availability } from './requests/RoomSearchDto';
 import { RoomResponse } from './responses/RoomResponse';
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 
@@ -22,16 +24,83 @@ export class RoomsController {
   @ApiResponse({ status: 400, description: 'Bad Request' })
   async create(@Body() createRoomDto: CreateRoomDto): Promise<RoomResponse> {
     const room = await this.roomService.create(createRoomDto);
-    return new RoomResponse(
-      room.id,
-      room.nameEn,
-      room.priceSar,
-      room.currencySarEn,
-      room.mainImage,
-      room.showScreen,
-      room.showDosh,
-      room.showWifi,
-    );
+    return this.mapRoomToResponse(room, 'en', 'SAR');
+  }
+
+  @Get('search')
+  @ApiOperation({ summary: 'Search rooms with filters' })
+  @ApiHeader({
+    name: 'Accept-Language',
+    description: 'Language preference (en/ar)',
+    required: false,
+    example: 'en',
+  })
+  @ApiHeader({
+    name: 'Currency',
+    description: 'Currency preference (SAR/USD)',
+    required: false,
+    example: 'SAR',
+  })
+  @ApiQuery({ name: 'building', enum: Building, required: false })
+  @ApiQuery({ name: 'availability', enum: Availability, required: false })
+  @ApiQuery({ name: 'guests', type: Number, required: false })
+  @ApiQuery({ name: 'roomType', enum: RoomType, required: false })
+  @ApiQuery({ name: 'season', enum: Season, required: false })
+  @ApiQuery({ name: 'roomCount', type: Number, required: false })
+  @ApiQuery({ name: 'search', type: String, required: false })
+  @ApiResponse({
+    status: 200,
+    description: 'Rooms retrieved successfully',
+    type: [RoomResponse],
+  })
+  async searchRooms(
+    @Query() searchDto: RoomSearchDto,
+    @Headers('Accept-Language') lang: string = 'en',
+    @Headers('Currency') currencyHeader: string = 'SAR',
+  ): Promise<RoomResponse[]> {
+    const rooms = await this.roomService.searchRooms(searchDto);
+    return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
+  }
+
+  @Get('filters')
+  @ApiOperation({ summary: 'Get available filter options' })
+  @ApiHeader({
+    name: 'Accept-Language',
+    description: 'Language preference (en/ar)',
+    required: false,
+    example: 'en',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Filter options retrieved successfully',
+  })
+  async getFilterOptions(
+    @Headers('Accept-Language') lang: string = 'en',
+  ): Promise<any> {
+    const [buildings, roomTypes, seasons] = await Promise.all([
+      this.roomService.getBuildings(),
+      this.roomService.getRoomTypes(),
+      this.roomService.getSeasons(),
+    ]);
+
+    return {
+      buildings: buildings.map(b => ({
+        value: b.value,
+        label: lang === 'ar' ? b.labelAr : b.labelEn,
+      })),
+      roomTypes: roomTypes.map(rt => ({
+        value: rt.value,
+        label: lang === 'ar' ? rt.labelAr : rt.labelEn,
+      })),
+      seasons: seasons.map(s => ({
+        value: s.value,
+        label: lang === 'ar' ? s.labelAr : s.labelEn,
+      })),
+      availability: [
+        { value: 'available', label: lang === 'ar' ? 'متاح' : 'Available' },
+        { value: 'unavailable', label: lang === 'ar' ? 'غير متاح' : 'Unavailable' },
+      ],
+    };
   }
 
   @Get('signature')
@@ -58,26 +127,7 @@ export class RoomsController {
     @Headers('Currency') currencyHeader: string = 'SAR',
   ): Promise<RoomResponse[]> {
     const rooms = await this.roomService.findSignatureApartments(3);
-
-    return rooms.map(room => {
-      const isUSD = currencyHeader === 'USD';
-      const currency = isUSD
-        ? (lang === 'ar' ? room.currencyUSDAr : room.currencyUSDEn)
-        : (lang === 'ar' ? room.currencySarAr : room.currencySarEn);
-      const price = isUSD ? room.priceUsd : room.priceSar;
-      const name = lang === 'ar' ? room.nameAr : room.nameEn;
-
-      return new RoomResponse(
-        room.id,
-        name,
-        price,
-        currency,
-        room.mainImage,
-        room.showScreen,
-        room.showDosh,
-        room.showWifi,
-      );
-    });
+    return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
   }
 
   @Get()
@@ -104,26 +154,7 @@ export class RoomsController {
     @Headers('Currency') currencyHeader: string = 'SAR',
   ): Promise<RoomResponse[]> {
     const rooms = await this.roomService.findAllActive();
-
-    return rooms.map(room => {
-      const isUSD = currencyHeader === 'USD';
-      const currency = isUSD
-        ? (lang === 'ar' ? room.currencyUSDAr : room.currencyUSDEn)
-        : (lang === 'ar' ? room.currencySarAr : room.currencySarEn);
-      const price = isUSD ? room.priceUsd : room.priceSar;
-      const name = lang === 'ar' ? room.nameAr : room.nameEn;
-
-      return new RoomResponse(
-        room.id,
-        name,
-        price,
-        currency,
-        room.mainImage,
-        room.showScreen,
-        room.showDosh,
-        room.showWifi,
-      );
-    });
+    return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
   }
 
   @Get(':id')
@@ -152,24 +183,7 @@ export class RoomsController {
     @Headers('Currency') currencyHeader: string = 'SAR',
   ): Promise<RoomResponse> {
     const room = await this.roomService.findOne(id);
-
-    const isUSD = currencyHeader === 'USD';
-    const currency = isUSD
-      ? (lang === 'ar' ? room.currencyUSDAr : room.currencyUSDEn)
-      : (lang === 'ar' ? room.currencySarAr : room.currencySarEn);
-    const price = isUSD ? room.priceUsd : room.priceSar;
-    const name = lang === 'ar' ? room.nameAr : room.nameEn;
-
-    return new RoomResponse(
-      room.id,
-      name,
-      price,
-      currency,
-      room.mainImage,
-      room.showScreen,
-      room.showDosh,
-      room.showWifi,
-    );
+    return this.mapRoomToResponse(room, lang, currencyHeader);
   }
 
   @Patch(':id')
@@ -185,16 +199,7 @@ export class RoomsController {
     @Body() updateRoomDto: UpdateRoomDto,
   ): Promise<RoomResponse> {
     const room = await this.roomService.update(id, updateRoomDto);
-    return new RoomResponse(
-      room.id,
-      room.nameEn,
-      room.priceSar,
-      room.currencySarEn,
-      room.mainImage,
-      room.showScreen,
-      room.showDosh,
-      room.showWifi,
-    );
+    return this.mapRoomToResponse(room, 'en', 'SAR');
   }
 
   @Delete(':id')
@@ -209,5 +214,31 @@ export class RoomsController {
   async remove(@Param('id') id: string): Promise<SuccessMessageResponse> {
     await this.roomService.remove(id);
     return new SuccessMessageResponse('Room deleted successfully');
+  }
+
+  private mapRoomToResponse(room: Rooms, lang: string, currencyHeader: string): RoomResponse {
+    const isUSD = currencyHeader === 'USD';
+    const currency = isUSD
+      ? (lang === 'ar' ? room.currencyUSDAr : room.currencyUSDEn)
+      : (lang === 'ar' ? room.currencySarAr : room.currencySarEn);
+    const price = isUSD ? room.priceUsd : room.priceSar;
+    const name = lang === 'ar' ? room.nameAr : room.nameEn;
+
+    return new RoomResponse(
+      room.id,
+      name,
+      room.building,
+      room.roomType,
+      room.maxGuests,
+      room.roomCount,
+      room.isAvailable,
+      room.season,
+      price,
+      currency,
+      room.mainImage,
+      room.showScreen,
+      room.showDosh,
+      room.showWifi,
+    );
   }
 }

@@ -1,9 +1,10 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, Like, ILike } from 'typeorm';
 import { Rooms } from '../models/Room.entity';
 import { CreateRoomDto } from '../controllers/Rooms/requests/CreateRoomDto';
 import { UpdateRoomDto } from '../controllers/Rooms/requests/UpdateRoomDto';
+import { RoomSearchDto, Availability } from '../controllers/Rooms/requests/RoomSearchDto';
 import { Logger } from '../../lib/logger';
 
 @Injectable()
@@ -44,6 +45,63 @@ export class RoomService {
     });
   }
 
+  async searchRooms(searchDto: RoomSearchDto): Promise<Rooms[]> {
+    const {
+      building,
+      availability,
+      guests,
+      roomType,
+      season,
+      roomCount,
+      search
+    } = searchDto;
+
+    const query = this.roomRepository.createQueryBuilder('room')
+      .where('room.isActive = :isActive', { isActive: true });
+
+    // Building filter
+    if (building) {
+      query.andWhere('room.building = :building', { building });
+    }
+
+    // Availability filter
+    if (availability) {
+      const isAvailable = availability === Availability.AVAILABLE;
+      query.andWhere('room.isAvailable = :isAvailable', { isAvailable });
+    }
+
+    // Guests filter
+    if (guests) {
+      query.andWhere('room.maxGuests >= :guests', { guests });
+    }
+
+    // Room type filter
+    if (roomType) {
+      query.andWhere('room.roomType = :roomType', { roomType });
+    }
+
+    // Season filter
+    if (season) {
+      query.andWhere('room.season = :season', { season });
+    }
+
+    // Room count filter
+    if (roomCount) {
+      query.andWhere('room.roomCount >= :roomCount', { roomCount });
+    }
+
+    // Search by name
+    if (search) {
+      query.andWhere('(room.nameEn ILIKE :search OR room.nameAr ILIKE :search)', {
+        search: `%${search}%`
+      });
+    }
+
+    query.orderBy('room.createdAt', 'DESC');
+
+    return query.getMany();
+  }
+
   async findOne(id: string): Promise<Rooms> {
     const room = await this.roomRepository.findOne({
       where: { id, isActive: true },
@@ -67,5 +125,29 @@ export class RoomService {
     room.isActive = false;
     await this.roomRepository.save(room);
     this.logger.info(`Room soft deleted: ${id}`);
+  }
+
+  async getBuildings(): Promise<{ value: string; labelEn: string; labelAr: string }[]> {
+    return [
+      { value: 'el_souq', labelEn: 'El Souq Building', labelAr: 'مبنى السوق' },
+      { value: 'garden', labelEn: 'Garden Building', labelAr: 'مبنى الحديقة' }
+    ];
+  }
+
+  async getRoomTypes(): Promise<{ value: string; labelEn: string; labelAr: string }[]> {
+    return [
+      { value: 'single', labelEn: 'Single', labelAr: 'مفرد' },
+      { value: 'double', labelEn: 'Double', labelAr: 'دبل' },
+      { value: 'twin', labelEn: 'Twin', labelAr: 'توأم' },
+      { value: 'suite', labelEn: 'Suite', labelAr: 'جناح' }
+    ];
+  }
+
+  async getSeasons(): Promise<{ value: string; labelEn: string; labelAr: string }[]> {
+    return [
+      { value: 'low', labelEn: 'Low Season', labelAr: 'موسم منخفض' },
+      { value: 'medium', labelEn: 'Medium Season', labelAr: 'موسم متوسط' },
+      { value: 'high', labelEn: 'High Season', labelAr: 'موسم مرتفع' }
+    ];
   }
 }

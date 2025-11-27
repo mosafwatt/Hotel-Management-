@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsNumber, IsBoolean, IsOptional } from 'class-validator';
+import { IsString, IsNotEmpty, IsNumber, IsBoolean, IsOptional, IsEnum } from 'class-validator';
+import { Building, RoomType, Season } from './RoomSearchDto'
 
 export class CreateRoomDto {
   @ApiProperty({ example: 'Deluxe Twin Room' })
@@ -11,6 +12,32 @@ export class CreateRoomDto {
   @IsString()
   @IsNotEmpty()
   nameAr: string;
+
+  @ApiProperty({enum: Building, example: Building.EL_SOUQ, description: 'filter by building'})
+  @IsEnum(Building)
+  @IsOptional()
+  building?: Building;
+
+    @ApiProperty({enum: RoomType, example: RoomType.DOUBLE, description: 'filter by Room Type'})
+    @IsEnum(RoomType)
+    @IsOptional()
+    roomType?: RoomType;
+
+  @ApiProperty({ example: 2})
+  @IsNumber()
+  @IsNotEmpty()
+  maxGuests: number;
+
+
+  @ApiProperty({ example: 1})
+  @IsNumber()
+  @IsNotEmpty()
+  roomCount: number;
+
+  @ApiProperty({ enum: Season, example: Season.HIGH})
+  @IsNumber()
+  @IsNotEmpty()
+  season: Season;
 
   @ApiProperty({ example: 3800 })
   @IsNumber()
@@ -41,4 +68,10 @@ export class CreateRoomDto {
   @IsBoolean()
   @IsOptional()
   showWifi?: boolean;
+
+
+  @ApiProperty({ example: true})
+  @IsBoolean()
+  @IsOptional()
+  isAvailable?: boolean;
 }
