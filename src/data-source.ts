@@ -1,12 +1,14 @@
-import {DataSource} from 'typeorm';
-import {User} from './api/models/User.entity';
-import {Rooms} from './api/models/Room.entity';
-import {RefreshToken} from './api/models/RefreshToken.entity';
-import {env} from './env';
+import { DataSource } from 'typeorm';
+import { User } from './api/models/User.entity';
+import { Rooms } from './api/models/Room.entity';
+import { RefreshToken } from './api/models/RefreshToken.entity';
 import { Package } from './api/models/Package.entity';
+import { env } from './env';
 import * as dotenv from 'dotenv';
+
 dotenv.config();
 
+const isSSLRequired = process.env.DB_SSLMODE === 'require';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -20,5 +22,20 @@ export const AppDataSource = new DataSource({
   entities: [User, RefreshToken, Rooms, Package],
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
-  //ssl: env.db.sslMode === 'require' ? { rejectUnauthorized: false } : false,
+
+  ssl: isSSLRequired
+    ? {
+        rejectUnauthorized: false,
+      }
+    : false,
+
+  extra: isSSLRequired
+    ? {
+        ssl: {
+          require: true,
+          rejectUnauthorized: false,
+        },
+      }
+    : {},
 });
+
