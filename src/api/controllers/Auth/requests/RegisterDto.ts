@@ -24,11 +24,6 @@ export class RegisterDto {
     })
     password!: string;
 
-    @ApiProperty({ example: 'Password123' })
-    @IsString()
-    @IsNotEmpty({ message: 'Confirm password is required' })
-    confirmPassword!: string;
-
     @ApiProperty({ example: '+201019583225' })
     @IsString()
     @IsNotEmpty({ message: 'Mobile number is required' })

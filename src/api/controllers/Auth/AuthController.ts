@@ -10,6 +10,10 @@ import {AuthResponse, RefreshTokenResponse} from './responses/AuthResponse';
 import { CustomerAuthorizationMiddleware } from '../../middlewares/CustomerAuthorizationMiddleware';
 import { ForgotPasswordDto } from './requests/ForgotPasswordDto';
 import {ResetPasswordDto} from './requests/ResetPasswordDto';
+import { VerifyOtpDto } from './requests/VerifyOtpDto';
+import { ResendOtpDto } from './requests/ResendOtpDto';
+import { VerifyOtpResponse } from './responses/VerifyOtpResponse';
+
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -20,8 +24,10 @@ export class AuthController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register a new user' })
   @ApiResponse({status: 201, description: 'User registered successfully',type: SuccessMessageResponse})
-  @ApiResponse({ status: 409, description: 'Email already exists' })
+  @ApiResponse({ status: 409, description: 'Email or mobile number already exists' })
+  @ApiResponse({ status: 503, description: 'Unable to send OTP. Please try again later.' })
   @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   async register(@Body() registerDto: RegisterDto): Promise<SuccessMessageResponse> {
     const result = await this.authService.register(registerDto);
     return new SuccessMessageResponse(result.message);
@@ -31,7 +37,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify account with OTP' })
   @ApiResponse({status: 200,description: 'Account verified successfully',type: AuthResponse})
-  @ApiResponse({ status: 400, description: 'Invalid OTP or email' })
+  @ApiResponse({ status: 400, description: 'Invalid OTP or mobile number' })
   async verifyAccount(@Body() verifyDto: VerifyAccountDto): Promise<AuthResponse> {
     const tokens = await this.authService.verifyAccount(verifyDto);
     return new AuthResponse(
@@ -39,6 +45,18 @@ export class AuthController {
       tokens.accessToken,
       tokens.refreshToken,
     );
+  }
+
+  @Post('resend-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resend OTP for verification' })
+  @ApiResponse({status: 200, description: 'OTP sent successfully',type: SuccessMessageResponse})
+  @ApiResponse({ status: 404, description: 'User not found' })
+  @ApiResponse({ status: 400, description: 'Account already verified' })
+  @ApiResponse({ status: 503, description: 'Unable to send OTP. Please try again later.' })
+  async resendOtp(@Body() resendOtpDto: ResendOtpDto): Promise<SuccessMessageResponse> {
+    const result = await this.authService.resendOtp(resendOtpDto.mobileNumber);
+    return new SuccessMessageResponse(result.message);
   }
 
   @Post('login')
@@ -67,7 +85,6 @@ export class AuthController {
     return new RefreshTokenResponse(result.accessToken);
   }
 
-
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @UseGuards(CustomerAuthorizationMiddleware)
@@ -75,11 +92,8 @@ export class AuthController {
   @ApiOperation({ summary: 'Logout user' })
   @ApiResponse({status: 200, description: 'Logout successful',type: SuccessMessageResponse})
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async logout(@Request() req, @Body() refreshTokenDto: RefreshTokenDto): Promise<SuccessMessageResponse> {
-    const result = await this.authService.logout(
-      req.user.userId,
-      refreshTokenDto.refreshToken,
-    );
+  async logout(@Request() req): Promise<SuccessMessageResponse> {
+    const result = await this.authService.logout(req.user.userId);
     return new SuccessMessageResponse(result.message);
   }
 
@@ -88,17 +102,32 @@ export class AuthController {
   @ApiOperation({ summary: 'Send OTP for password reset' })
   @ApiResponse({status: 200, description: 'OTP sent successfully',type: SuccessMessageResponse})
   @ApiResponse({ status: 404, description: 'User not found' })
-  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 400, description: 'Account not verified' })
+  @ApiResponse({ status: 503, description: 'Unable to send OTP. Please try again later.' })
   async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto): Promise<SuccessMessageResponse> {
     const result = await this.authService.forgotPassword(forgotPasswordDto.mobileNumber);
     return new SuccessMessageResponse(result.message);
   }
 
+ @Post('verify-forgot-password-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify OTP for password reset' })
+  @ApiResponse({ status: 200, description: 'OTP verified successfully', type: VerifyOtpResponse })
+  @ApiResponse({ status: 400, description: 'Invalid OTP' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  async verifyForgotPasswordOtp(@Body() verifyOtpDto: VerifyOtpDto): Promise<VerifyOtpResponse> {
+    const result = await this.authService.verifyForgotPasswordOtp(verifyOtpDto);
+    return {
+      message: result.message,
+      verificationToken: result.verificationToken
+    };
+  }
+
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reset password with OTP' })
-  @ApiResponse({status: 200,description: 'Password reset successfully',type: SuccessMessageResponse})
-  @ApiResponse({ status: 400, description: 'Invalid OTP or passwords do not match' })
+  @ApiOperation({ summary: 'Reset password after OTP verification' })
+  @ApiResponse({ status: 200, description: 'Password reset successfully', type: SuccessMessageResponse })
+  @ApiResponse({ status: 400, description: 'Invalid verification token or request' })
   @ApiResponse({ status: 404, description: 'User not found' })
   async resetPassword(@Body() resetPasswordDto: ResetPasswordDto): Promise<SuccessMessageResponse> {
     const result = await this.authService.resetPassword(resetPasswordDto);

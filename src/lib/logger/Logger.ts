@@ -12,7 +12,6 @@ export class Logger implements LoggerInterface {
     this.logger = this.createLogger();
   }
 
-  // ✅ Safe stringify function to handle circular references
   private safeStringify(obj: any): string {
     const seen = new WeakSet();
     return JSON.stringify(obj, (key, value) => {
@@ -33,7 +32,6 @@ export class Logger implements LoggerInterface {
           winston.format.colorize(),
           winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
           winston.format.printf(({ timestamp, level, message, ...meta }) => {
-            // ✅ Use safe stringify for meta data
             const safeMeta = Object.keys(meta).length
               ? this.safeStringify(meta)
               : '';

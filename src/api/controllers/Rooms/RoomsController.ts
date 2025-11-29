@@ -9,6 +9,7 @@ import { BuildingSearchDto, BuildingType } from './requests/BuildingSearchDto';
 import { RoomResponse } from './responses/RoomResponse';
 import { BuildingResponse } from './responses/BuildingResponse'
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
+import { RecommendedRoomsDto } from './requests/RecommendedRoomsDto';
 
 @ApiTags('Rooms')
 @Controller('rooms')
@@ -270,6 +271,75 @@ export class RoomsController {
     );
   }
 
+  // @Get('recommended')
+  // @ApiOperation({ summary: 'Get recommended rooms with similar amenities' })
+  // @ApiHeader({
+  //   name: 'Accept-Language',
+  //   description: 'Language preference (en/ar)',
+  //   required: false,
+  //   example: 'en',
+  // })
+  // @ApiHeader({
+  //   name: 'Currency',
+  //   description: 'Currency preference (SAR/USD)',
+  //   required: false,
+  //   example: 'SAR',
+  // })
+  // @ApiQuery({ name: 'roomId', type: String, required: false })
+  // @ApiQuery({ name: 'limit', type: Number, required: false })
+  // @ApiQuery({ name: 'building', type: String, required: false })
+  // @ApiQuery({ name: 'roomType', type: String, required: false })
+  // @ApiResponse({
+  //   status: 200,
+  //   description: 'Recommended rooms retrieved successfully',
+  //   type: [RoomResponse],
+  // })
+  // async getRecommendedRooms(
+  //   @Query() recommendedDto: RecommendedRoomsDto,
+  //   @Headers('Accept-Language') lang: string = 'en',
+  //   @Headers('Currency') currencyHeader: string = 'SAR',
+  // ): Promise<RoomResponse[]> {
+  //   const rooms = await this.roomService.getRecommendedRooms(recommendedDto);
+  //   return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
+  // }
+
+
+
+  // @Get(':id/similar-rooms')
+  // @ApiOperation({ summary: 'Get rooms with similar amenities to specific room' })
+  // @ApiHeader({
+  //   name: 'Accept-Language',
+  //   description: 'Language preference (en/ar)',
+  //   required: false,
+  //   example: 'en',
+  // })
+  // @ApiHeader({
+  //   name: 'Currency',
+  //   description: 'Currency preference (SAR/USD)',
+  //   required: false,
+  //   example: 'SAR',
+  // })
+  // @ApiQuery({ name: 'limit', type: Number, required: false })
+  // @ApiResponse({
+  //   status: 200,
+  //   description: 'Similar rooms retrieved successfully',
+  //   type: [RoomResponse],
+  // })
+  // async getSimilarRooms(
+  //   @Param('id') id: string,
+  //   @Query('limit') limit: number = 4,
+  //   @Headers('Accept-Language') lang: string = 'en',
+  //   @Headers('Currency') currencyHeader: string = 'SAR',
+  // ): Promise<RoomResponse[]> {
+  //   const recommendedDto: RecommendedRoomsDto = {
+  //     roomId: id,
+  //     limit: limit
+  //   };
+
+  //   const rooms = await this.roomService.getRecommendedRooms(recommendedDto);
+  //   return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
+  // }
+
   private mapRoomToResponse(room: Rooms, lang: string, currencyHeader: string): RoomResponse {
     const isUSD = currencyHeader === 'USD';
     const currency = isUSD
@@ -295,4 +365,6 @@ export class RoomsController {
       room.showWifi,
     );
   }
+
+
 }

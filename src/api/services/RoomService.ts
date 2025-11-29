@@ -265,4 +265,14 @@ export class RoomService {
       bookedRooms: totalRooms - availableRooms
     };
   }
+
+  // async getRecommendedRooms(recommendedDto: RecommendedRoomsDto): Promise<Room[]>
+  // {
+  //   const { roomId, limit = 4, building, roomType} = recommendedDto;
+  //     let baseRoom: Room | null = null;
+  //     let query = this.roomRepository.createQueryBuilder('room').where(
+  //       'room.isActive = :isActive', { isActive: true}
+  //     )
+  //     .andWhere('')
+  // }
 }
