@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsNotEmpty, IsNumber, IsBoolean, IsOptional, IsEnum } from 'class-validator';
-import { Building, RoomType, Season } from './RoomSearchDto'
+import { Building, RoomType, Season } from './RoomSearchDto';
 
 export class CreateRoomDto {
   @ApiProperty({ example: 'Deluxe Twin Room' })
@@ -13,28 +13,27 @@ export class CreateRoomDto {
   @IsNotEmpty()
   nameAr: string;
 
-  @ApiProperty({enum: Building, example: Building.EL_SOUQ, description: 'filter by building'})
+  @ApiProperty({ enum: Building, example: Building.EL_SOUQ })
   @IsEnum(Building)
-  @IsOptional()
-  building?: Building;
+  @IsNotEmpty()
+  buildingType: Building;
 
-    @ApiProperty({enum: RoomType, example: RoomType.DOUBLE, description: 'filter by Room Type'})
-    @IsEnum(RoomType)
-    @IsOptional()
-    roomType?: RoomType;
+  @ApiProperty({ enum: RoomType, example: RoomType.TWIN })
+  @IsEnum(RoomType)
+  @IsNotEmpty()
+  roomType: RoomType;
 
-  @ApiProperty({ example: 2})
+  @ApiProperty({ example: 2 })
   @IsNumber()
   @IsNotEmpty()
   maxGuests: number;
 
-
-  @ApiProperty({ example: 1})
+  @ApiProperty({ example: 1 })
   @IsNumber()
   @IsNotEmpty()
   roomCount: number;
 
-  @ApiProperty({ enum: Season, example: Season.HIGH})
+  @ApiProperty({ enum: Season, example: Season.MEDIUM })
   @IsEnum(Season)
   @IsNotEmpty()
   season: Season;
@@ -49,10 +48,14 @@ export class CreateRoomDto {
   @IsNotEmpty()
   priceUsd: number;
 
-  @ApiProperty({ example: '/home/signature/room.png' })
-  @IsString()
-  @IsNotEmpty()
-  mainImage: string;
+  @ApiProperty({
+    type: 'string',
+    format: 'binary',
+    description: 'Room main image',
+    required: false
+  })
+  @IsOptional()
+  image?: any;
 
   @ApiProperty({ example: true })
   @IsBoolean()
@@ -69,8 +72,7 @@ export class CreateRoomDto {
   @IsOptional()
   showWifi?: boolean;
 
-
-  @ApiProperty({ example: true})
+  @ApiProperty({ example: true })
   @IsBoolean()
   @IsOptional()
   isAvailable?: boolean;

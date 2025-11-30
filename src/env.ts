@@ -40,6 +40,13 @@ db: {
     apiToken: process.env.ULTRAMSG_TOKEN || '4d6yedevve1l4n0s',
   },
 
+ digitalOcean: {
+    key: process.env.DO_SPACES_KEY || 'DO00ZC4P9UU9YPDRYPZE',
+    secret: process.env.DO_SPACES_SECRET || 'bpGmU3fyAx60bL8to09lzeCik0zsHAP0QG/g9fPJUco',
+    region: process.env.DO_SPACES_REGION || 'fra1',
+    bucket: process.env.DO_SPACES_BUCKET || 'swipebay-media',
+    endpoint: process.env.DO_SPACES_ENDPOINT || 'https://fra1.digitaloceanspaces.com',
+  },
 
   rateLimit: {
     ttl: parseInt(process.env.RATE_LIMIT_TTL || '60', 10),

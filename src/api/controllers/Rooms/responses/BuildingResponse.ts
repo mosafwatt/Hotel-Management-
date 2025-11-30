@@ -55,7 +55,7 @@ export class BuildingResponse{
     @ApiProperty()
     availableRooms: number;
 
-    constructor(
+  constructor(
     id: string,
     descriptionEn: string,
     descriptionAr: string,

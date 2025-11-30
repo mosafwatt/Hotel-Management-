@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers} from '@nestjs/common';
-import {ApiTags, ApiOperation, ApiResponse, ApiHeader} from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers, Query, UseInterceptors, UploadedFile} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery, ApiConsumes, ApiBody} from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { PackageService } from '../../services/PackageService';
 import { CreatePackageDto } from './requests/CreatePackageDto';
 import { UpdatePackageDto } from './requests/UpdatePackageDto';
@@ -11,26 +12,35 @@ import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 export class PackagesController {
   constructor(private readonly packageService: PackageService) {}
 
-  @Post()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a new package' })
-  @ApiResponse({
-    status: 201,
-    description: 'Package created successfully',
-    type: PackageResponse,
-  })
-  @ApiResponse({ status: 400, description: 'Bad Request' })
-  async create(@Body() createPackageDto: CreatePackageDto): Promise<PackageResponse> {
-    const pkg = await this.packageService.create(createPackageDto);
-    return new PackageResponse(
-      pkg.id,
-      pkg.descriptionEn,
-      pkg.priceSar,
-      pkg.currencySarEn,
-      pkg.image,
-      pkg.badge,
-    );
+@Post()
+@UseInterceptors(FileInterceptor('image'))
+@ApiConsumes('multipart/form-data')
+@ApiOperation({ summary: 'Create a new package' })
+async create(
+  @Body() createPackageDto: CreatePackageDto,
+  @UploadedFile() imageFile?: Express.Multer.File,
+): Promise<PackageResponse> {
+  if (imageFile) {
+    createPackageDto.image = `data:${imageFile.mimetype};base64,${imageFile.buffer.toString('base64')}`;
   }
+  const pkg = await this.packageService.create(createPackageDto);
+  return this.mapPackageToResponse(pkg, 'en', 'SAR');
+}
+
+@Patch(':id')
+@UseInterceptors(FileInterceptor('image'))
+@ApiConsumes('multipart/form-data')
+async update(
+  @Param('id') id: string,
+  @Body() updatePackageDto: UpdatePackageDto,
+  @UploadedFile() imageFile?: Express.Multer.File,
+): Promise<PackageResponse> {
+  if (imageFile) {
+    updatePackageDto.image = `data:${imageFile.mimetype};base64,${imageFile.buffer.toString('base64')}`;
+  }
+  const pkg = await this.packageService.update(id, updatePackageDto);
+  return this.mapPackageToResponse(pkg, 'en', 'SAR');
+}
 
   @Get()
   @ApiOperation({ summary: 'Get packages for home page' })
@@ -172,31 +182,6 @@ export class PackagesController {
     );
   }
 
-  @Patch(':id')
-  @ApiOperation({ summary: 'Update a package' })
-  @ApiResponse({
-    status: 200,
-    description: 'Package updated successfully',
-    type: PackageResponse,
-  })
-  @ApiResponse({ status: 404, description: 'Package not found' })
-  async update(
-    @Param('id') id: string,
-    @Body() updatePackageDto: UpdatePackageDto,
-  ): Promise<PackageResponse> {
-    const pkg = await this.packageService.update(id, updatePackageDto);
-    return new PackageResponse(
-      pkg.id,
-      pkg.descriptionEn,
-      pkg.priceSar,
-      pkg.currencySarEn,
-      pkg.image,
-      pkg.badge,
-      pkg.offerKindEn,
-      pkg.packagesEn,
-    );
-  }
-
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a package' })
@@ -209,5 +194,35 @@ export class PackagesController {
   async remove(@Param('id') id: string): Promise<SuccessMessageResponse> {
     await this.packageService.remove(id);
     return new SuccessMessageResponse('Package deleted successfully');
+  }
+private mapPackageToResponse(
+    pkg: any,
+    lang: string = 'en',
+    currencyHeader: string = 'SAR'
+  ): PackageResponse {
+    const isUSD = currencyHeader === 'USD';
+
+    // Determine currency and price based on headers
+    const currency = isUSD
+      ? (lang === 'ar' ? pkg.currencyUSDAr : pkg.currencyUSDEn)
+      : (lang === 'ar' ? pkg.currencySarAr : pkg.currencySarEn);
+
+    const price = isUSD ? pkg.priceUsd : pkg.priceSar;
+
+    // Determine text content based on language
+    const description = lang === 'ar' ? pkg.descriptionAr : pkg.descriptionEn;
+    const offerKind = lang === 'ar' ? pkg.offerKindAr : pkg.offerKindEn;
+    const packages = lang === 'ar' ? pkg.packagesAr : pkg.packagesEn;
+
+    return new PackageResponse(
+      pkg.id,
+      description,
+      price,
+      currency,
+      pkg.image,
+      pkg.badge,
+      offerKind,
+      packages,
+    );
   }
 }

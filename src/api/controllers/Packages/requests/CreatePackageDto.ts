@@ -22,10 +22,14 @@ export class CreatePackageDto {
   @IsNotEmpty()
   priceUsd: number;
 
-  @ApiProperty({ example: '/home/packages/packages.png' })
-  @IsString()
-  @IsNotEmpty()
-  image: string;
+  @ApiProperty({
+    type: 'string',
+    format: 'binary',
+    description: 'Package image',
+    required: false
+  })
+  @IsOptional()
+  image?: any;
 
   @ApiProperty({ example: 'Hot Deal' })
   @IsString()

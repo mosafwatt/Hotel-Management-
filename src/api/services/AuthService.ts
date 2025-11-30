@@ -114,14 +114,24 @@ export class AuthService {
     }
   }
 
-  async resendOtp(mobileNumber: string): Promise<{ message: string }> {
+  async resendOtp(
+    mobileNumber: string,
+    type: string = 'verification'
+  ): Promise<{ message: string }> {
     const user = await this.userRepository.findOne({ where: { mobileNumber } });
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    if (user.isVerified) {
-      throw new BadRequestException('Account already verified');
+    // Different validation based on OTP type
+    if (type === 'verification') {
+      if (user.isVerified) {
+        throw new BadRequestException('Account already verified');
+      }
+    } else if (type === 'password_reset') {
+      if (!user.isVerified) {
+        throw new BadRequestException('Please verify your account first');
+      }
     }
 
     const otpCode = generateOTP(6);
@@ -131,18 +141,26 @@ export class AuthService {
     user.otpExpiry = otpExpiry;
     await this.userRepository.save(user);
 
-    // Send OTP via WhatsApp - FAIL if cannot send
+    // Send OTP via WhatsApp
     try {
       await this.whatsAppProvider.sendOTP(mobileNumber, otpCode);
-      this.logger.info(`OTP resent successfully to: ${mobileNumber}`);
+      this.logger.info(`OTP resent successfully to: ${mobileNumber} for type: ${type}`);
     } catch (e) {
-      this.logger.error('Failed to resend OTP via WhatsApp', { mobileNumber, error: e.message });
+      this.logger.error('Failed to resend OTP via WhatsApp', {
+        mobileNumber,
+        type,
+        error: e.message
+      });
       throw new ServiceUnavailableException(
         'Unable to send OTP. Please try again later or contact support.'
       );
     }
 
-    return { message: 'OTP sent successfully to your WhatsApp.' };
+    const message = type === 'password_reset'
+      ? 'OTP sent successfully to your WhatsApp for password reset.'
+      : 'OTP sent successfully to your WhatsApp for account verification.';
+
+    return { message };
   }
 
   async verifyAccount(verifyDto: VerifyAccountDto): Promise<{ accessToken: string; refreshToken: string }> {
@@ -380,27 +398,28 @@ export class AuthService {
     }
   }
 
-  // INTERNAL: generate tokens and store hashed refresh token with real expiry from JWT
-  private async generateTokens(userId: string, mobileNumber: string): Promise<{ accessToken: string; refreshToken: string }> {
+ private async generateTokens(userId: string, mobileNumber: string): Promise<{ accessToken: string; refreshToken: string }> {
     const payload = { sub: userId, mobile: mobileNumber };
+
+    // Convert expiration strings to numbers (seconds)
+    const accessTokenExpiresIn = this.parseExpirationToSeconds(env.jwt.accessExpiration);
+    const refreshTokenExpiresIn = this.parseExpirationToSeconds(env.jwt.refreshExpiration);
 
     const accessToken = this.jwtService.sign(payload, {
       secret: env.jwt.accessSecret,
-      expiresIn: parseInt(env.jwt.accessExpiration),
+      expiresIn: accessTokenExpiresIn,
     });
 
     const refreshToken = this.jwtService.sign(payload, {
       secret: env.jwt.refreshSecret,
-      expiresIn: parseInt(env.jwt.refreshExpiration),
+      expiresIn: refreshTokenExpiresIn,
     });
 
     const hashedRefreshToken = CryptoUtils.hashToken(refreshToken);
-    // derive expiry from refresh token (use decode to get `exp` claim)
+
     const decoded: any = this.jwtService.decode(refreshToken);
-    // decoded.exp is in seconds since epoch
     const expiresAt = decoded && decoded.exp ? new Date(decoded.exp * 1000) : new Date(Date.now() + 7 * 24 * 3600 * 1000);
 
-    // Save hashed refresh token record
     await this.refreshTokenRepository.save({
       tokenHash: hashedRefreshToken,
       userId,
@@ -409,5 +428,31 @@ export class AuthService {
     });
 
     return { accessToken, refreshToken };
+  }
+
+  private parseExpirationToSeconds(expiration: string): number {
+    // If it's already a number string, parse it
+    if (!isNaN(Number(expiration))) {
+      return parseInt(expiration);
+    }
+
+    // Handle time strings with units
+    const timeUnits: { [key: string]: number } = {
+      s: 1,          // seconds
+      m: 60,         // minutes
+      h: 3600,       // hours
+      d: 86400,      // days
+      w: 604800,     // weeks
+    };
+
+    const match = expiration.match(/^(\d+)([smhdw])$/);
+    if (match) {
+      const value = parseInt(match[1]);
+      const unit = match[2];
+      return value * timeUnits[unit];
+    }
+
+    // Default fallback
+    return 900; // 15 minutes in seconds
   }
 }

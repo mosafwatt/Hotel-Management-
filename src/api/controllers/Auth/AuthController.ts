@@ -49,13 +49,20 @@ export class AuthController {
 
   @Post('resend-otp')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Resend OTP for verification' })
-  @ApiResponse({status: 200, description: 'OTP sent successfully',type: SuccessMessageResponse})
+  @ApiOperation({ summary: 'Resend OTP for verification or password reset' })
+  @ApiResponse({
+    status: 200,
+    description: 'OTP sent successfully',
+    type: SuccessMessageResponse
+  })
   @ApiResponse({ status: 404, description: 'User not found' })
-  @ApiResponse({ status: 400, description: 'Account already verified' })
+  @ApiResponse({ status: 400, description: 'Account already verified (for verification type)' })
   @ApiResponse({ status: 503, description: 'Unable to send OTP. Please try again later.' })
   async resendOtp(@Body() resendOtpDto: ResendOtpDto): Promise<SuccessMessageResponse> {
-    const result = await this.authService.resendOtp(resendOtpDto.mobileNumber);
+    const result = await this.authService.resendOtp(
+      resendOtpDto.mobileNumber,
+      resendOtpDto.type
+    );
     return new SuccessMessageResponse(result.message);
   }
 

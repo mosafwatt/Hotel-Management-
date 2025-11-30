@@ -1,11 +1,12 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers, Query,} from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery} from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers, Query, UseInterceptors, UploadedFile} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery, ApiConsumes, ApiBody} from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { RoomService } from '../../services/RoomService';
 import { Rooms } from '../../models/Room.entity';
 import { CreateRoomDto } from './requests/CreateRoomDto';
 import { UpdateRoomDto } from './requests/UpdateRoomDto';
 import { RoomSearchDto, Building, RoomType, Season, Availability } from './requests/RoomSearchDto';
-import { BuildingSearchDto, BuildingType } from './requests/BuildingSearchDto';
+import { BuildingSearchDto, BuildingType } from '../Buildings/requests/BuildingSearchDto';
 import { RoomResponse } from './responses/RoomResponse';
 import { BuildingResponse } from './responses/BuildingResponse'
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
@@ -17,16 +18,44 @@ export class RoomsController {
   constructor(private readonly roomService: RoomService) {}
 
   @Post()
-  @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(FileInterceptor('image'))
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Create a new room' })
+  @ApiBody({ description: 'Create room with image upload', type: CreateRoomDto})
   @ApiResponse({
     status: 201,
     description: 'Room created successfully',
     type: RoomResponse,
   })
-  @ApiResponse({ status: 400, description: 'Bad Request' })
-  async create(@Body() createRoomDto: CreateRoomDto): Promise<RoomResponse> {
+  async create(
+    @Body() createRoomDto: CreateRoomDto,
+    @UploadedFile() imageFile?: Express.Multer.File,
+    @Headers('Accept-Language') lang: string = 'en',
+    @Headers('Currency') currencyHeader: string = 'SAR',
+  ): Promise<RoomResponse> {
+    if (imageFile) {
+      createRoomDto.image = `data:${imageFile.mimetype};base64,${imageFile.buffer.toString('base64')}`;
+    }
+
     const room = await this.roomService.create(createRoomDto);
+    return this.mapRoomToResponse(room, lang, currencyHeader);
+  }
+
+  @Patch(':id')
+  @UseInterceptors(FileInterceptor('image'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Update a room' })
+  @ApiBody({description: 'Update room with optional image upload', type: UpdateRoomDto,})
+  async update(
+    @Param('id') id: string,
+    @Body() updateRoomDto: UpdateRoomDto,
+    @UploadedFile() imageFile?: Express.Multer.File,
+  ): Promise<RoomResponse> {
+    if (imageFile) {
+      updateRoomDto.image = `data:${imageFile.mimetype};base64,${imageFile.buffer.toString('base64')}`;
+    }
+
+    const room = await this.roomService.update(id, updateRoomDto);
     return this.mapRoomToResponse(room, 'en', 'SAR');
   }
 
@@ -160,51 +189,6 @@ export class RoomsController {
     return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Get a room by ID' })
-  @ApiHeader({
-    name: 'Accept-Language',
-    description: 'Language preference (en/ar)',
-    required: false,
-    example: 'en',
-  })
-  @ApiHeader({
-    name: 'Currency',
-    description: 'Currency preference (SAR/USD)',
-    required: false,
-    example: 'SAR',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Room retrieved successfully',
-    type: RoomResponse,
-  })
-  @ApiResponse({ status: 404, description: 'Room not found' })
-  async findOne(
-    @Param('id') id: string,
-    @Headers('Accept-Language') lang: string = 'en',
-    @Headers('Currency') currencyHeader: string = 'SAR',
-  ): Promise<RoomResponse> {
-    const room = await this.roomService.findOne(id);
-    return this.mapRoomToResponse(room, lang, currencyHeader);
-  }
-
-  @Patch(':id')
-  @ApiOperation({ summary: 'Update a room' })
-  @ApiResponse({
-    status: 200,
-    description: 'Room updated successfully',
-    type: RoomResponse,
-  })
-  @ApiResponse({ status: 404, description: 'Room not found' })
-  async update(
-    @Param('id') id: string,
-    @Body() updateRoomDto: UpdateRoomDto,
-  ): Promise<RoomResponse> {
-    const room = await this.roomService.update(id, updateRoomDto);
-    return this.mapRoomToResponse(room, 'en', 'SAR');
-  }
-
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a room' })
@@ -271,74 +255,103 @@ export class RoomsController {
     );
   }
 
-  // @Get('recommended')
-  // @ApiOperation({ summary: 'Get recommended rooms with similar amenities' })
-  // @ApiHeader({
-  //   name: 'Accept-Language',
-  //   description: 'Language preference (en/ar)',
-  //   required: false,
-  //   example: 'en',
-  // })
-  // @ApiHeader({
-  //   name: 'Currency',
-  //   description: 'Currency preference (SAR/USD)',
-  //   required: false,
-  //   example: 'SAR',
-  // })
-  // @ApiQuery({ name: 'roomId', type: String, required: false })
-  // @ApiQuery({ name: 'limit', type: Number, required: false })
-  // @ApiQuery({ name: 'building', type: String, required: false })
-  // @ApiQuery({ name: 'roomType', type: String, required: false })
-  // @ApiResponse({
-  //   status: 200,
-  //   description: 'Recommended rooms retrieved successfully',
-  //   type: [RoomResponse],
-  // })
-  // async getRecommendedRooms(
-  //   @Query() recommendedDto: RecommendedRoomsDto,
-  //   @Headers('Accept-Language') lang: string = 'en',
-  //   @Headers('Currency') currencyHeader: string = 'SAR',
-  // ): Promise<RoomResponse[]> {
-  //   const rooms = await this.roomService.getRecommendedRooms(recommendedDto);
-  //   return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
-  // }
+  @Get('recommended')
+  @ApiOperation({ summary: 'Get recommended rooms with similar amenities' })
+  @ApiHeader({
+    name: 'Accept-Language',
+    description: 'Language preference (en/ar)',
+    required: false,
+    example: 'en',
+  })
+  @ApiHeader({
+    name: 'Currency',
+    description: 'Currency preference (SAR/USD)',
+    required: false,
+    example: 'SAR',
+  })
+  @ApiQuery({ name: 'roomId', type: String, required: false })
+  @ApiQuery({ name: 'limit', type: Number, required: false })
+  @ApiQuery({ name: 'building', type: String, required: false })
+  @ApiQuery({ name: 'roomType', type: String, required: false })
+  @ApiResponse({
+    status: 200,
+    description: 'Recommended rooms retrieved successfully',
+    type: [RoomResponse],
+  })
+  async getRecommendedRooms(
+    @Query() recommendedDto: RecommendedRoomsDto,
+    @Headers('Accept-Language') lang: string = 'en',
+    @Headers('Currency') currencyHeader: string = 'SAR',
+  ): Promise<RoomResponse[]> {
+    const rooms = await this.roomService.getRecommendedRooms(recommendedDto);
+    return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
+  }
 
 
 
-  // @Get(':id/similar-rooms')
-  // @ApiOperation({ summary: 'Get rooms with similar amenities to specific room' })
-  // @ApiHeader({
-  //   name: 'Accept-Language',
-  //   description: 'Language preference (en/ar)',
-  //   required: false,
-  //   example: 'en',
-  // })
-  // @ApiHeader({
-  //   name: 'Currency',
-  //   description: 'Currency preference (SAR/USD)',
-  //   required: false,
-  //   example: 'SAR',
-  // })
-  // @ApiQuery({ name: 'limit', type: Number, required: false })
-  // @ApiResponse({
-  //   status: 200,
-  //   description: 'Similar rooms retrieved successfully',
-  //   type: [RoomResponse],
-  // })
-  // async getSimilarRooms(
-  //   @Param('id') id: string,
-  //   @Query('limit') limit: number = 4,
-  //   @Headers('Accept-Language') lang: string = 'en',
-  //   @Headers('Currency') currencyHeader: string = 'SAR',
-  // ): Promise<RoomResponse[]> {
-  //   const recommendedDto: RecommendedRoomsDto = {
-  //     roomId: id,
-  //     limit: limit
-  //   };
+  @Get(':id/similar-rooms')
+  @ApiOperation({ summary: 'Get rooms with similar amenities to specific room' })
+  @ApiHeader({
+    name: 'Accept-Language',
+    description: 'Language preference (en/ar)',
+    required: false,
+    example: 'en',
+  })
+  @ApiHeader({
+    name: 'Currency',
+    description: 'Currency preference (SAR/USD)',
+    required: false,
+    example: 'SAR',
+  })
+  @ApiQuery({ name: 'limit', type: Number, required: false })
+  @ApiResponse({
+    status: 200,
+    description: 'Similar rooms retrieved successfully',
+    type: [RoomResponse],
+  })
+  async getSimilarRooms(
+    @Param('id') id: string,
+    @Query('limit') limit: number = 4,
+    @Headers('Accept-Language') lang: string = 'en',
+    @Headers('Currency') currencyHeader: string = 'SAR',
+  ): Promise<RoomResponse[]> {
+    const recommendedDto: RecommendedRoomsDto = {
+      roomId: id,
+      limit: limit
+    };
 
-  //   const rooms = await this.roomService.getRecommendedRooms(recommendedDto);
-  //   return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
-  // }
+    const rooms = await this.roomService.getRecommendedRooms(recommendedDto);
+    return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
+  }
+
+    @Get(':id')
+  @ApiOperation({ summary: 'Get a room by ID' })
+  @ApiHeader({
+    name: 'Accept-Language',
+    description: 'Language preference (en/ar)',
+    required: false,
+    example: 'en',
+  })
+  @ApiHeader({
+    name: 'Currency',
+    description: 'Currency preference (SAR/USD)',
+    required: false,
+    example: 'SAR',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Room retrieved successfully',
+    type: RoomResponse,
+  })
+  @ApiResponse({ status: 404, description: 'Room not found' })
+  async findOne(
+    @Param('id') id: string,
+    @Headers('Accept-Language') lang: string = 'en',
+    @Headers('Currency') currencyHeader: string = 'SAR',
+  ): Promise<RoomResponse> {
+    const room = await this.roomService.findOne(id);
+    return this.mapRoomToResponse(room, lang, currencyHeader);
+  }
 
   private mapRoomToResponse(room: Rooms, lang: string, currencyHeader: string): RoomResponse {
     const isUSD = currencyHeader === 'USD';
@@ -351,7 +364,7 @@ export class RoomsController {
     return new RoomResponse(
       room.id,
       name,
-      room.building,
+      room.buildingType,
       room.roomType,
       room.maxGuests,
       room.roomCount,

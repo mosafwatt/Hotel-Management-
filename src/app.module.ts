@@ -5,6 +5,8 @@ import { APP_FILTER } from '@nestjs/core';
 import { AuthModule } from './api/modules/AuthModule';
 import { RoomsModule } from './api/modules/RoomsModule';
 import { PackagesModule } from './api/modules/PackageModule';
+import { UploadModule } from './api/modules/UploadModule';
+import { BuildingsModule } from './api/modules/BuildingsModule';
 import { AppDataSource } from './data-source';
 import { LogMiddleware } from './api/middlewares/LogMiddleware';
 import { CompressionMiddleware } from './api/middlewares/CompressionMiddleware';
@@ -26,6 +28,7 @@ import { env } from './env';
     AuthModule,
     RoomsModule,
     PackagesModule,
+    BuildingsModule,
   ],
   providers: [
     {
