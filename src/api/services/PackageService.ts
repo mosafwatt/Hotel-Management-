@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, ILike, In } from 'typeorm';
 import { Package } from '../models/Package.entity';
+import { Building } from '../models/Building.entity';
+import { Facility } from '../models/Facilities.entity';
 import { CreatePackageDto } from '../controllers/Packages/requests/CreatePackageDto';
 import { UpdatePackageDto } from '../controllers/Packages/requests/UpdatePackageDto';
 import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesProvider';
@@ -11,62 +13,136 @@ import { Logger } from '../../lib/logger';
 export class PackageService {
   private logger: Logger;
 
-  constructor(
-    @InjectRepository(Package)
-    private packageRepository: Repository<Package>,
-    private digitalOceanSpacesProvider: DigitalOceanSpacesProvider,
-  ) {
-    this.logger = new Logger('PackageService');
-  }
+constructor(
+  @InjectRepository(Package)
+  private packageRepository: Repository<Package>,
+
+  @InjectRepository(Building)
+  private buildingRepository: Repository<Building>,
+
+  @InjectRepository(Facility)
+  private facilityRepository: Repository<Facility>,
+
+  private digitalOceanSpacesProvider: DigitalOceanSpacesProvider,
+) {
+  this.logger = new Logger('PackageService');
+}
+
+
 
   async create(createPackageDto: CreatePackageDto): Promise<Package> {
-    try {
-      const { image, ...packageData } = createPackageDto;
-
-      // Upload image to DigitalOcean Spaces
-      let packageImage = '';
-      if (image) {
-        packageImage = await this.digitalOceanSpacesProvider.uploadBase64Image(image, 'packages');
-      }
-
-      const pkg = this.packageRepository.create({
-        ...packageData,
-        image: packageImage,
+    // Check if building exists if buildingType is provided
+    let building = null;
+    if (createPackageDto.buildingType) {
+      building = await this.buildingRepository.findOne({
+        where: { type: createPackageDto.buildingType, isActive: true }
       });
 
-      const savedPackage = await this.packageRepository.save(pkg);
-      this.logger.info(`Package created: ${savedPackage.id}`);
-      return savedPackage;
-    } catch (error) {
-      this.logger.error('Failed to create package', error);
-      throw new BadRequestException('Failed to create package');
+      if (!building) {
+        throw new BadRequestException(`Building with type "${createPackageDto.buildingType}" not found`);
+      }
     }
+
+    // Handle image upload - uploadBase64Image returns string directly
+    let image = createPackageDto.image;
+    if (createPackageDto.image && createPackageDto.image.startsWith('data:')) {
+      const folder = createPackageDto.buildingType ? `packages/${createPackageDto.buildingType}` : 'packages';
+      image = await this.digitalOceanSpacesProvider.uploadBase64Image(
+        createPackageDto.image,
+        folder
+      );
+    }
+
+    // Create package object with only Package entity properties
+    const packageData = {
+      buildingType: createPackageDto.buildingType,
+      nameEn: createPackageDto.nameEn,
+      nameAr: createPackageDto.nameAr,
+      descriptionEn: createPackageDto.descriptionEn,
+      descriptionAr: createPackageDto.descriptionAr,
+      priceSar: createPackageDto.priceSar,
+      priceUsd: createPackageDto.priceUsd,
+      currencySarAr: createPackageDto.currencySarAr || 'ر.س',
+      currencySarEn: createPackageDto.currencySarEn || 'SAR',
+      currencyUSDAr: createPackageDto.currencyUSDAr || 'دولار',
+      currencyUSDEn: createPackageDto.currencyUSDEn || 'USD',
+      image: image,
+      badge: createPackageDto.badge,
+      offerKindEn: createPackageDto.offerKindEn,
+      offerKindAr: createPackageDto.offerKindAr,
+      packagesEn: createPackageDto.packagesEn,
+      packagesAr: createPackageDto.packagesAr,
+      durationMonths: createPackageDto.durationMonths,
+      building: building,
+    };
+
+    const pkg = this.packageRepository.create(packageData);
+
+    // // Add facilities if provided
+    // if (createPackageDto.facilityIds && createPackageDto.facilityIds.length > 0) {
+    //   const facilities = await this.facilityRepository.find({
+    //     where: { id: In(createPackageDto.facilityIds), isActive: true }
+    //   });
+    //   pkg.facilities = facilities;
+    // }
+
+    const savedPackage = await this.packageRepository.save(pkg);
+    this.logger.info(`Package created: ${savedPackage.descriptionEn}`);
+    return savedPackage;
+  }
+
+  async findOne(id: string): Promise<Package> {
+    const pkg = await this.packageRepository.findOne({
+      where: { id, isActive: true },
+      relations: ['building', 'facilities']
+    });
+
+    if (!pkg) {
+      throw new NotFoundException('Package not found');
+    }
+
+    return pkg;
+  }
+
+  async getPackagesByBuilding(buildingType: string): Promise<Package[]> {
+    return this.packageRepository.find({
+      where: {
+        buildingType,
+        isActive: true
+      },
+      relations: ['facilities'],
+      order: { createdAt: 'DESC' }
+    });
+  }
+
+  async searchByName(name: string, lang: string = 'en'): Promise<Package[]> {
+    const whereCondition = lang === 'ar'
+      ? { nameAr: ILike(`%${name}%`), isActive: true }
+      : { nameEn: ILike(`%${name}%`), isActive: true };
+
+    return this.packageRepository.find({
+      where: whereCondition,
+      relations: ['building', 'facilities']
+    });
   }
 
   async findAllActive(): Promise<Package[]> {
     return this.packageRepository.find({
       where: { isActive: true },
-      order: { createdAt: 'DESC' },
+      relations: ['building', 'facilities'],
+      order: { createdAt: 'DESC' }
     });
   }
 
   async findHomePagePackages(limit: number = 3): Promise<Package[]> {
     return this.packageRepository.find({
       where: { isActive: true },
+      relations: ['building', 'facilities'],
       order: { createdAt: 'DESC' },
-      take: limit,
+      take: limit
     });
   }
 
-  async findOne(id: string): Promise<Package> {
-    const pkg = await this.packageRepository.findOne({
-      where: { id, isActive: true },
-    });
-    if (!pkg) {
-      throw new NotFoundException('Package not found');
-    }
-    return pkg;
-  }
 
   async update(id: string, updatePackageDto: UpdatePackageDto): Promise<Package> {
     const pkg = await this.findOne(id);

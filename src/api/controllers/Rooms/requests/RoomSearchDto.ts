@@ -1,68 +1,87 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsInt, Min, IsOptional, IsEnum } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsString, IsNumber, IsOptional, IsEnum, IsDateString } from 'class-validator';
 
 export enum Building {
-    EL_SOUQ = 'el_souq',
-    GARDEN = 'garden'
+  EL_SOUQ = 'el_souq',
+  GARDEN = 'garden'
 }
 
-export enum RoomType{
-    SINGLE = 'single',
-    DOUBLE = 'double',
-    TWIN = 'twin',
-    SUITE = 'suite'
+export enum RoomType {
+  STANDARD = 'standard',
+  DELUXE = 'deluxe',
+  SUITE = 'suite'
 }
 
-export enum Availability{
-    AVAILABLE = 'available',
-    UNAVAILABLE = 'unavailable'
+export enum Season {
+  LOW = 'low',
+  MEDIUM = 'medium',
+  HIGH = 'high'
 }
 
-export enum Season{
-    LOW = 'low',
-    MEDIUM = 'medium',
-    HIGH = 'high'
+export enum Availability {
+  AVAILABLE = 'available',
+  UNAVAILABLE = 'unavailable'
 }
 
-export class RoomSearchDto{
-    @ApiProperty({enum: Building, example: Building.EL_SOUQ, description: 'filter by building'})
-    @IsEnum(Building)
-    @IsOptional()
-    building?: Building;
+export enum BedType {
+  SINGLE = 'single',
+  DOUBLE = 'double',
+  TWIN = 'twin'
+}
 
-    @ApiProperty({enum: Availability, example: Availability.AVAILABLE, description: 'filter by Availability'})
-    @IsEnum(Availability)
-    @IsOptional()
-    availability? : Availability;
+export class RoomSearchDto {
+  @ApiProperty({ enum: Building, required: false })
+  @IsOptional()
+  @IsEnum(Building)
+  building?: Building;
 
-    @ApiProperty({example: 2, description:'Filter by minimum number of guests', required:false})
-    @IsInt()
-    @Min(1)
-    @Type(()=> Number)
-    @IsOptional()
-    guests?: number;
+  @ApiProperty({ enum: Availability, required: false })
+  @IsOptional()
+  @IsEnum(Availability)
+  availability?: Availability;
 
-    @ApiProperty({enum: RoomType, example: RoomType.DOUBLE, description: 'filter by Room Type'})
-    @IsEnum(RoomType)
-    @IsOptional()
-    roomType?: RoomType;
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsNumber()
+  guests?: number;
 
-    @ApiProperty({enum: Season, example: Season.HIGH, description: 'Filter by Season', required: false})
-    @IsEnum(Season)
-    @IsOptional()
-    season?: Season;
+  @ApiProperty({ enum: RoomType, required: false })
+  @IsOptional()
+  @IsEnum(RoomType)
+  roomType?: RoomType;
 
-    @ApiProperty({example: 1, description:'Filter by room count', required:false})
-    @IsInt()
-    @Min(1)
-    @Type(()=> Number)
-    @IsOptional()
-    roomCount?: number;
+  @ApiProperty({ enum: BedType, required: false })
+  @IsOptional()
+  @IsEnum(BedType)
+  bedType?: BedType;
 
-    @ApiProperty({example: 'Deluxe', description:'Search by room name (English or Arabic)', required:false})
-    @IsString()
-    @IsOptional()
-    search?: string;
+  @ApiProperty({ enum: Season, required: false })
+  @IsOptional()
+  @IsEnum(Season)
+  season?: Season;
 
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsNumber()
+  roomCount?: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiProperty({ example: '2024-12-01', required: false })
+  @IsOptional()
+  @IsDateString()
+  checkinMonth?: string;
+
+  @ApiProperty({ example: '2025-02-01', required: false })
+  @IsOptional()
+  @IsDateString()
+  checkoutMonth?: string;
+
+  @ApiProperty({ type: [String], required: false })
+  @IsOptional()
+  @IsString({ each: true })
+  facilityIds?: string[];
 }

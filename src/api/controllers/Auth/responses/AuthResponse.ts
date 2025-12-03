@@ -8,6 +8,23 @@ export class AuthTokens {
   refreshToken: string;
 }
 
+export class UserData {
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  id: string;
+
+  @ApiProperty({ example: 'John Doe' })
+  fullName: string;
+
+  @ApiProperty({ example: '+201019583225' })
+  mobileNumber: string;
+
+  @ApiProperty({ example: 'john@example.com' })
+  email: string;
+
+  @ApiProperty({ example: '2024-12-02T10:00:00.000Z' })
+  createdAt: Date;
+}
+
 export class AuthResponse {
   @ApiProperty({ example: true })
   success: boolean;
@@ -16,14 +33,33 @@ export class AuthResponse {
   message: string;
 
   @ApiProperty({ type: AuthTokens })
-  data: AuthTokens;
+  tokens: AuthTokens;
 
-  constructor(message: string, accessToken: string, refreshToken: string) {
+  @ApiProperty({ type: UserData })
+  user: UserData;
+
+  constructor(
+    message: string,
+    accessToken: string,
+    refreshToken: string,
+    userId: string,
+    fullName: string,
+    mobileNumber: string,
+    email: string,
+    createdAt: Date
+  ) {
     this.success = true;
     this.message = message;
-    this.data = {
+    this.tokens = {
       accessToken,
       refreshToken,
+    };
+    this.user = {
+      id: userId,
+      fullName,
+      mobileNumber,
+      email,
+      createdAt,
     };
   }
 }
@@ -35,14 +71,25 @@ export class RefreshTokenResponse {
   @ApiProperty({ example: 'Token refreshed successfully' })
   message: string;
 
-  @ApiProperty({ type: Object })
-  data: {
-    accessToken: string;
-  };
+  @ApiProperty({ type: AuthTokens })
+  tokens: AuthTokens;
 
-  constructor(accessToken: string) {
+  @ApiProperty({ type: UserData, required: false })
+  user?: UserData;
+
+  constructor(
+    accessToken: string,
+    refreshToken: string,
+    user?: UserData
+  ) {
     this.success = true;
     this.message = 'Token refreshed successfully';
-    this.data = { accessToken };
+    this.tokens = {
+      accessToken,
+      refreshToken,
+    };
+    if (user) {
+      this.user = user;
+    }
   }
 }

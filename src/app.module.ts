@@ -6,6 +6,8 @@ import { AuthModule } from './api/modules/AuthModule';
 import { RoomsModule } from './api/modules/RoomsModule';
 import { PackagesModule } from './api/modules/PackageModule';
 import { FacilitiesModule } from './api/modules/FacilityModule';
+import { BookingsModule } from './api/modules/BookingsModule';
+import { SearchModule } from './api/modules/SearchModule';
 import { BuildingsModule } from './api/modules/BuildingsModule';
 import { AppDataSource } from './data-source';
 import { LogMiddleware } from './api/middlewares/LogMiddleware';
@@ -30,6 +32,8 @@ import { env } from './env';
     PackagesModule,
     BuildingsModule,
     FacilitiesModule,
+    //BookingsModule,
+    SearchModule,
   ],
   providers: [
     {

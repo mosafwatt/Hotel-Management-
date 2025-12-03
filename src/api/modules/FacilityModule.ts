@@ -8,6 +8,6 @@ import { Facility } from '../models/Facilities.entity';
   imports: [TypeOrmModule.forFeature([Facility])],
   controllers: [FacilitiesController],
   providers: [FacilityService],
-  exports: [FacilityService],
+  exports: [TypeOrmModule],
 })
 export class FacilitiesModule {}

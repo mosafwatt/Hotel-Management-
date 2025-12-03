@@ -62,7 +62,7 @@ export class DigitalOceanSpacesProvider {
       const result = await this.s3.upload(uploadParams).promise();
 
       this.logger.info(`Image uploaded successfully: ${result.Key}`);
-      return result.Location;
+      return result.Location; // Returns the URL as string
     } catch (error) {
       this.logger.error('Failed to upload image to DigitalOcean Spaces', error);
       throw new BadRequestException(`Failed to upload image: ${error.message}`);

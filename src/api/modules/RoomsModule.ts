@@ -3,14 +3,36 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { RoomsController } from '../controllers/Rooms/RoomsController';
 import { RoomService } from '../services/RoomService';
 import { Rooms } from '../models/Room.entity';
+import { FacilityService } from '../services/FacilityService';
 import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesProvider';
 import { BuildingService } from '../services/BuildingService';
+import { AvailabilityService } from '../services/AvailabilityService';
 import { Building } from '../models/Building.entity';
+import { Facility } from '../models/Facilities.entity';
+import { Booking, BookingRoom } from '../models/Booking.entity';
+import{  BookingsModule } from '../modules/BookingsModule'
+
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Rooms, Building])],
+  imports: [
+    TypeOrmModule.forFeature([
+      Rooms,
+      Building,
+      Booking,
+      Facility,
+      BookingRoom,
+
+    ]),
+     BookingsModule,
+  ],
   controllers: [RoomsController],
-  providers: [RoomService, BuildingService, DigitalOceanSpacesProvider],
+  providers: [
+    RoomService,
+    BuildingService,
+    AvailabilityService,
+    DigitalOceanSpacesProvider,
+    FacilityService,
+  ],
   exports: [RoomService],
 })
 export class RoomsModule {}

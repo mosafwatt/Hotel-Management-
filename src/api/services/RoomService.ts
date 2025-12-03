@@ -1,13 +1,16 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Like, ILike } from 'typeorm';
+import { Repository, ILike, In } from 'typeorm';
 import { Rooms } from '../models/Room.entity';
 import { Building } from '../models/Building.entity';
+import { BuildingType } from '../controllers/Buildings/requests/BuildingSearchDto';
+import { Facility } from '../models/Facilities.entity';
+import { Booking } from '../models/Booking.entity';
 import { CreateRoomDto } from '../controllers/Rooms/requests/CreateRoomDto';
 import { UpdateRoomDto } from '../controllers/Rooms/requests/UpdateRoomDto';
-import { RoomSearchDto, Availability } from '../controllers/Rooms/requests/RoomSearchDto';
-import { BuildingSearchDto, BuildingType } from '../controllers/Buildings/requests/BuildingSearchDto';
+import { RoomSearchDto } from '../controllers/Rooms/requests/RoomSearchDto';
 import { RecommendedRoomsDto } from '../controllers/Rooms/requests/RecommendedRoomsDto';
+import { BuildingSearchDto } from '../controllers/Buildings/requests/BuildingSearchDto';
 import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesProvider';
 import { Logger } from '../../lib/logger';
 
@@ -15,50 +18,253 @@ import { Logger } from '../../lib/logger';
 export class RoomService {
   private logger: Logger;
 
-  constructor(
-    @InjectRepository(Rooms)
-    private roomRepository: Repository<Rooms>,
-    @InjectRepository(Building)
-    private buildingRepository: Repository<Building>,
-    private digitalOceanSpacesProvider: DigitalOceanSpacesProvider,
-  ) {
-    this.logger = new Logger('RoomService');
+constructor(
+  @InjectRepository(Rooms)
+  private roomRepository: Repository<Rooms>,
+
+  @InjectRepository(Building)
+  private buildingRepository: Repository<Building>,
+
+  @InjectRepository(Booking)
+  private bookingRepository: Repository<Booking>,
+
+  @InjectRepository(Facility)
+  private facilityRepository: Repository<Facility>,
+
+  private digitalOceanSpacesProvider: DigitalOceanSpacesProvider,
+) {
+  this.logger = new Logger('RoomService');
+}
+
+
+async create(createRoomDto: CreateRoomDto): Promise<Rooms> {
+  // Check if building exists
+  const building = await this.buildingRepository.findOne({
+    where: { type: createRoomDto.buildingType, isActive: true }
+  });
+
+  if (!building) {
+    throw new BadRequestException(`Building with type "${createRoomDto.buildingType}" not found`);
   }
 
-  async create(createRoomDto: CreateRoomDto): Promise<Rooms> {
+  // Debug logging
+  this.logger.debug(`Received image data: ${createRoomDto.image ? createRoomDto.image.substring(0, 100) : 'No image'}`);
+  this.logger.debug(`Image starts with 'data:': ${createRoomDto.image?.startsWith('data:')}`);
+  this.logger.debug(`Image length: ${createRoomDto.image?.length}`);
+
+  // Handle image upload - uploadBase64Image returns string URL directly
+  let mainImage = createRoomDto.image;
+  if (createRoomDto.image && createRoomDto.image.startsWith('data:')) {
     try {
-      const { image, ...roomData } = createRoomDto;
-
-      // Check if building exists
-      const building = await this.buildingRepository.findOne({
-        where: { type: roomData.buildingType, isActive: true }
-      });
-
-      if (!building) {
-        throw new BadRequestException('Building not found');
-      }
-
-      // Upload image to DigitalOcean Spaces
-      let mainImage = '';
-      if (image) {
-        mainImage = await this.digitalOceanSpacesProvider.uploadBase64Image(image, 'rooms');
-      }
-
-      const room = this.roomRepository.create({
-        ...roomData,
-        mainImage,
-      });
-
-      const savedRoom = await this.roomRepository.save(room);
-      this.logger.info(`Room created: ${savedRoom.id}`);
-      return savedRoom;
+      mainImage = await this.digitalOceanSpacesProvider.uploadBase64Image(
+        createRoomDto.image,
+        `rooms/${createRoomDto.buildingType}`
+      );
+      this.logger.info(`Image uploaded successfully: ${mainImage}`);
     } catch (error) {
-      this.logger.error('Failed to create room', error);
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      throw new BadRequestException('Failed to create room');
+      this.logger.error('Failed to upload image:', error);
+      // Fall back to original image if upload fails
+      mainImage = createRoomDto.image;
     }
+  }
+
+  // Create room object with only Room entity properties
+  const roomData = {
+    nameEn: createRoomDto.nameEn,
+    nameAr: createRoomDto.nameAr,
+    buildingType: createRoomDto.buildingType,
+    roomType: createRoomDto.roomType,
+    bedType: createRoomDto.bedType,
+    maxGuests: createRoomDto.maxGuests,
+    roomCount: createRoomDto.roomCount,
+    isAvailable: createRoomDto.isAvailable,
+    season: createRoomDto.season,
+    priceSar: createRoomDto.priceSar,
+    priceUsd: createRoomDto.priceUsd,
+    currencySarAr: createRoomDto.currencySarAr || 'ر.س',
+    currencySarEn: createRoomDto.currencySarEn || 'SAR',
+    currencyUSDAr: createRoomDto.currencyUSDAr || 'دولار',
+    currencyUSDEn: createRoomDto.currencyUSDEn || 'USD',
+    mainImage: mainImage,
+    showDosh: createRoomDto.showDosh || false,
+    showScreen: createRoomDto.showScreen || false,
+    showWifi: createRoomDto.showWifi || false,
+    building: building,
+  };
+
+  const room = this.roomRepository.create(roomData);
+
+  const savedRoom = await this.roomRepository.save(room);
+  this.logger.info(`Room created: ${savedRoom.nameEn}`);
+  return savedRoom;
+}
+
+  async searchRooms(searchDto: RoomSearchDto): Promise<Rooms[]> {
+    const queryBuilder = this.roomRepository.createQueryBuilder('room')
+      .leftJoinAndSelect('room.building', 'building')
+      .leftJoinAndSelect('room.facilities', 'facilities')
+      .where('room.is_active = :isActive', { isActive: true });
+
+    // Apply filters
+    if (searchDto.building) {
+      queryBuilder.andWhere('room.building_type = :building', { building: searchDto.building });
+    }
+
+    if (searchDto.availability === 'available') {
+      queryBuilder.andWhere('room.is_available = :available', { available: true });
+    } else if (searchDto.availability === 'unavailable') {
+      queryBuilder.andWhere('room.is_available = :available', { available: false });
+    }
+
+    if (searchDto.guests) {
+      queryBuilder.andWhere('room.max_guests >= :guests', { guests: searchDto.guests });
+    }
+
+    if (searchDto.roomType) {
+      queryBuilder.andWhere('room.room_type = :roomType', { roomType: searchDto.roomType });
+    }
+
+    if (searchDto.bedType) {
+      queryBuilder.andWhere('room.bed_type = :bedType', { bedType: searchDto.bedType });
+    }
+
+    if (searchDto.season) {
+      queryBuilder.andWhere('room.season = :season', { season: searchDto.season });
+    }
+
+    if (searchDto.roomCount) {
+      queryBuilder.andWhere('room.room_count >= :roomCount', { roomCount: searchDto.roomCount });
+    }
+
+    if (searchDto.search) {
+      queryBuilder.andWhere('(room.name_en ILIKE :search OR room.name_ar ILIKE :search)', {
+        search: `%${searchDto.search}%`
+      });
+    }
+
+    // Check availability for month-based booking
+    if (searchDto.checkinMonth && searchDto.checkoutMonth) {
+      const checkinDate = new Date(searchDto.checkinMonth);
+      const checkoutDate = new Date(searchDto.checkoutMonth);
+
+      // Check if room is available for the entire duration
+      // This would require checking against existing bookings
+      // For now, we'll just return all available rooms
+      queryBuilder.andWhere('room.is_available = :available', { available: true });
+    }
+
+    // Filter by facilities
+    if (searchDto.facilityIds && searchDto.facilityIds.length > 0) {
+      queryBuilder.innerJoin('room.facilities', 'roomFacilities')
+        .andWhere('roomFacilities.id IN (:...facilityIds)', { facilityIds: searchDto.facilityIds })
+        .groupBy('room.id')
+        .having('COUNT(DISTINCT roomFacilities.id) = :count', { count: searchDto.facilityIds.length });
+    }
+
+    return queryBuilder.getMany();
+  }
+
+  async findOne(id: string): Promise<Rooms> {
+    const room = await this.roomRepository.findOne({
+      where: { id, isActive: true },
+      relations: ['building', 'facilities']
+    });
+
+    if (!room) {
+      throw new NotFoundException('Room not found');
+    }
+
+    return room;
+  }
+
+  async getRoomsByBuilding(buildingType: string): Promise<Rooms[]> {
+    return this.roomRepository.find({
+      where: {
+        buildingType,
+        isActive: true,
+        isAvailable: true
+      },
+      relations: ['facilities'],
+      order: { createdAt: 'DESC' }
+    });
+  }
+
+  async searchByName(name: string, lang: string = 'en'): Promise<Rooms[]> {
+    const whereCondition = lang === 'ar'
+      ? { nameAr: ILike(`%${name}%`), isActive: true }
+      : { nameEn: ILike(`%${name}%`), isActive: true };
+
+    return this.roomRepository.find({
+      where: whereCondition,
+      relations: ['building', 'facilities']
+    });
+  }
+
+  async getFilterOptions(): Promise<{
+    buildings: { value: string; labelEn: string; labelAr: string }[];
+    roomTypes: { value: string; labelEn: string; labelAr: string }[];
+    bedTypes: { value: string; labelEn: string; labelAr: string }[];
+    seasons: { value: string; labelEn: string; labelAr: string }[];
+  }> {
+    // Get unique building types from active rooms
+    const buildingTypes = await this.roomRepository
+      .createQueryBuilder('room')
+      .select('DISTINCT room.building_type', 'value')
+      .where('room.is_active = :isActive', { isActive: true })
+      .getRawMany();
+
+    const buildings = await Promise.all(
+      buildingTypes.map(async (bt) => {
+        const building = await this.buildingRepository.findOne({
+          where: { type: bt.value, isActive: true }
+        });
+        return {
+          value: bt.value,
+          labelEn: building?.nameEn || bt.value,
+          labelAr: building?.nameAr || bt.value,
+        };
+      })
+    );
+
+    // Get unique room types
+    const roomTypes = await this.roomRepository
+      .createQueryBuilder('room')
+      .select('DISTINCT room.room_type', 'value')
+      .where('room.is_active = :isActive', { isActive: true })
+      .getRawMany();
+
+    // Get unique bed types
+    const bedTypes = await this.roomRepository
+      .createQueryBuilder('room')
+      .select('DISTINCT room.bed_type', 'value')
+      .where('room.is_active = :isActive', { isActive: true })
+      .getRawMany();
+
+    // Get unique seasons
+    const seasons = await this.roomRepository
+      .createQueryBuilder('room')
+      .select('DISTINCT room.season', 'value')
+      .where('room.is_active = :isActive', { isActive: true })
+      .getRawMany();
+
+    return {
+      buildings,
+      roomTypes: roomTypes.map(rt => ({
+        value: rt.value,
+        labelEn: rt.value.charAt(0).toUpperCase() + rt.value.slice(1),
+        labelAr: rt.value,
+      })),
+      bedTypes: bedTypes.map(bt => ({
+        value: bt.value,
+        labelEn: bt.value.charAt(0).toUpperCase() + bt.value.slice(1),
+        labelAr: bt.value,
+      })),
+      seasons: seasons.map(s => ({
+        value: s.value,
+        labelEn: s.value.charAt(0).toUpperCase() + s.value.slice(1),
+        labelAr: s.value,
+      })),
+    };
   }
 
   async findAllActive(): Promise<Rooms[]> {
@@ -76,70 +282,6 @@ export class RoomService {
       order: { createdAt: 'DESC' },
       take: limit,
     });
-  }
-
-  async searchRooms(searchDto: RoomSearchDto): Promise<Rooms[]> {
-    const {
-      building,
-      availability,
-      guests,
-      roomType,
-      season,
-      roomCount,
-      search
-    } = searchDto;
-
-    const query = this.roomRepository.createQueryBuilder('room')
-      .leftJoinAndSelect('room.building', 'building')
-      .where('room.isActive = :isActive', { isActive: true });
-
-    // Apply filters
-    if (building) {
-      query.andWhere('room.buildingType = :building', { building });
-    }
-
-    if (availability) {
-      const isAvailable = availability === Availability.AVAILABLE;
-      query.andWhere('room.isAvailable = :isAvailable', { isAvailable });
-    }
-
-    if (guests) {
-      query.andWhere('room.maxGuests >= :guests', { guests });
-    }
-
-    if (roomType) {
-      query.andWhere('room.roomType = :roomType', { roomType });
-    }
-
-    if (season) {
-      query.andWhere('room.season = :season', { season });
-    }
-
-    if (roomCount) {
-      query.andWhere('room.roomCount >= :roomCount', { roomCount });
-    }
-
-    // Search by name
-    if (search) {
-      query.andWhere('(room.nameEn ILIKE :search OR room.nameAr ILIKE :search)', {
-        search: `%${search}%`
-      });
-    }
-
-    query.orderBy('room.createdAt', 'DESC');
-
-    return query.getMany();
-  }
-
-  async findOne(id: string): Promise<Rooms> {
-    const room = await this.roomRepository.findOne({
-      where: { id, isActive: true },
-      relations: ['building'],
-    });
-    if (!room) {
-      throw new NotFoundException('Room not found');
-    }
-    return room;
   }
 
   async update(id: string, updateRoomDto: UpdateRoomDto): Promise<Rooms> {
@@ -402,35 +544,37 @@ export class RoomService {
     };
   }
 
-  async getBuildingAvailability(building: BuildingType, checkinDate?: string, checkoutDate?: string): Promise<{
-    totalRooms: number;
-    availableRooms: number;
-    bookedRooms: number;
-  }> {
+
+async getBuildingAvailability(
+  building: BuildingType,
+  checkinDate?: string,
+  checkoutDate?: string
+): Promise<{
+  totalRooms: number;
+  availableRooms: number;
+  bookedRooms: number;
+}> {
+  try {
     const buildingData = await this.buildingRepository.findOne({
       where: { type: building, isActive: true },
       relations: ['rooms']
     });
 
-    if (!buildingData || !buildingData.rooms) {
+    if (!buildingData || !buildingData.rooms || buildingData.rooms.length === 0) {
       return { totalRooms: 0, availableRooms: 0, bookedRooms: 0 };
     }
 
     const totalRooms = buildingData.rooms.length;
-
-    // Mock availability logic - in real app, check against bookings
-    let availableRooms = buildingData.rooms.filter(room => room.isAvailable).length;
-
-    // Simulate date-based availability (mock logic)
-    if (checkinDate && checkoutDate) {
-      // In real implementation, check booking conflicts
-      availableRooms = Math.max(0, availableRooms - 2); // Mock reduction
-    }
+    const availableRooms = buildingData.rooms.filter(room => room.isAvailable).length;
 
     return {
       totalRooms,
       availableRooms,
       bookedRooms: totalRooms - availableRooms
     };
+  } catch (error) {
+    this.logger.error('Error in getBuildingAvailability:', error);
+    return { totalRooms: 0, availableRooms: 0, bookedRooms: 0 };
   }
+}
 }

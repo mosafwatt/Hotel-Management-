@@ -1,9 +1,17 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm';
+import { Building } from './Building.entity';
+import { Facility } from './Facilities.entity';
 
 @Entity('packages')
 export class Package {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @Column({ name: 'name_en', type: 'varchar', length: 255, nullable: true })
+  nameEn: string;
+
+  @Column({ name: 'name_ar', type: 'varchar', length: 255, nullable: true })
+  nameAr: string;
 
   @Column({ name: 'description_en', type: 'varchar', length: 500 })
   descriptionEn: string;
@@ -47,6 +55,9 @@ export class Package {
   @Column({ name: 'packages_ar', type: 'varchar', length: 500, nullable: true })
   packagesAr: string;
 
+  @Column({ name: 'duration_months', type: 'int', default: 1 })
+  durationMonths: number;
+
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
 
@@ -55,4 +66,25 @@ export class Package {
 
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
+
+  @ManyToOne(() => Building, (building) => building.packages)
+  @JoinColumn({ name: 'building_type', referencedColumnName: 'type' })
+  building: Building;
+
+  @Column({ name: 'building_type', type: 'varchar', length: 50 })
+  buildingType: string; 
+
+  @ManyToMany(() => Facility)
+  @JoinTable({
+    name: 'package_facilities',
+    joinColumn: {
+      name: 'package_id',
+      referencedColumnName: 'id'
+    },
+    inverseJoinColumn: {
+      name: 'facility_id',
+      referencedColumnName: 'id'
+    }
+  })
+  facilities: Facility[];
 }

@@ -1,58 +1,101 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsNumber, IsOptional } from 'class-validator';
+import { IsString, IsNumber, IsOptional, IsBoolean, Min, IsArray } from 'class-validator';
 
 export class CreatePackageDto {
-  @ApiProperty({ example: 'Stay 3 nights and get 1 night free' })
+  @ApiProperty({ example: 'el_souq', required: false })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
+  buildingType?: string;
+
+  @ApiProperty({ example: 'Monthly Package', required: false })
+  @IsOptional()
+  @IsString()
+  nameEn?: string;
+
+  @ApiProperty({ example: 'باقة شهرية', required: false })
+  @IsOptional()
+  @IsString()
+  nameAr?: string;
+
+  @ApiProperty({ example: 'All-inclusive monthly package' })
+  @IsString()
   descriptionEn: string;
 
-  @ApiProperty({ example: 'أقم 3 ليالٍ واحصل على ليلة مجانية' })
+  @ApiProperty({ example: 'باقة شاملة شهرية' })
   @IsString()
-  @IsNotEmpty()
   descriptionAr: string;
 
-  @ApiProperty({ example: 2000 })
+
+  @ApiProperty({ example: 1500.00 })
   @IsNumber()
-  @IsNotEmpty()
   priceSar: number;
 
-  @ApiProperty({ example: 533 })
+  @ApiProperty({ example: 400.00 })
   @IsNumber()
-  @IsNotEmpty()
   priceUsd: number;
+
+  @ApiProperty({ example: 'ر.س', required: false })
+  @IsOptional()
+  @IsString()
+  currencySarAr?: string;
+
+  @ApiProperty({ example: 'SAR', required: false })
+  @IsOptional()
+  @IsString()
+  currencySarEn?: string;
+
+  @ApiProperty({ example: 'دولار', required: false })
+  @IsOptional()
+  @IsString()
+  currencyUSDAr?: string;
+
+  @ApiProperty({ example: 'USD', required: false })
+  @IsOptional()
+  @IsString()
+  currencyUSDEn?: string;
 
   @ApiProperty({
     type: 'string',
     format: 'binary',
-    description: 'Package image',
-    required: false
+    description: 'Room image file',
+    required: false,
   })
   @IsOptional()
-  image?: any;
-
-  @ApiProperty({ example: 'Hot Deal' })
   @IsString()
+  image?: string;
+
+  @ApiProperty({ example: 'Best Value', required: false })
   @IsOptional()
+  @IsString()
   badge?: string;
 
-  @ApiProperty({ example: 'Comfort' })
-  @IsString()
+  @ApiProperty({ example: 'Special Offer', required: false })
   @IsOptional()
+  @IsString()
   offerKindEn?: string;
 
-  @ApiProperty({ example: 'راحة' })
-  @IsString()
+  @ApiProperty({ example: 'عرض خاص', required: false })
   @IsOptional()
+  @IsString()
   offerKindAr?: string;
 
-  @ApiProperty({ example: 'Room, cleaning, food and delivery' })
-  @IsString()
+  @ApiProperty({ example: 'Includes breakfast and laundry', required: false })
   @IsOptional()
+  @IsString()
   packagesEn?: string;
 
-  @ApiProperty({ example: 'غرفة، تنظيف، طعام وتوصيل' })
-  @IsString()
+  @ApiProperty({ example: 'يشمل الإفطار والغسيل', required: false })
   @IsOptional()
+  @IsString()
   packagesAr?: string;
+
+  @ApiProperty({ example: 3 })
+  @IsNumber()
+  @Min(1)
+  durationMonths: number;
+
+  // @ApiProperty({ type: [String], required: false })
+  // @IsOptional()
+  // @IsArray()
+  // facilityIds?: string[];
 }

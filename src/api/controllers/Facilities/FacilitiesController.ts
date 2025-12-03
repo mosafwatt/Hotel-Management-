@@ -1,5 +1,5 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete,HttpCode, HttpStatus, Headers,} from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiHeader} from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from '@nestjs/swagger';
 import { FacilityService } from '../../services/FacilityService';
 import { CreateFacilityDto } from './requests/CreateFacilityDto';
 import { UpdateFacilityDto } from './requests/UpdateFacilityDto';
@@ -20,14 +20,23 @@ export class FacilitiesController {
     type: FacilityItemResponse,
   })
   @ApiResponse({ status: 400, description: 'Bad Request' })
-  async create(@Body() createFacilityDto: CreateFacilityDto): Promise<FacilityItemResponse> {
+  @ApiHeader({
+    name: 'Accept-Language',
+    description: 'Language preference (en/ar)',
+    required: false,
+    example: 'en',
+  })
+  async create(
+    @Body() createFacilityDto: CreateFacilityDto,
+    @Headers('Accept-Language') lang: string = 'en',
+  ): Promise<FacilityItemResponse> {
     const facility = await this.facilityService.create(createFacilityDto);
     return new FacilityItemResponse(
       facility.id,
-      facility.titleEn,
+      lang === 'ar' ? facility.titleAr : facility.titleEn,
       facility.options?.map(opt => ({
         id: opt.id,
-        title: opt.titleEn,
+        title: lang === 'ar' ? opt.titleAr : opt.titleEn,
         values: opt.values,
       }))
     );
@@ -93,6 +102,12 @@ export class FacilitiesController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update a facility' })
+  @ApiHeader({
+    name: 'Accept-Language',
+    description: 'Language preference (en/ar)',
+    required: false,
+    example: 'en',
+  })
   @ApiResponse({
     status: 200,
     description: 'Facility updated successfully',

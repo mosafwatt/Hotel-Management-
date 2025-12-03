@@ -1,6 +1,6 @@
-
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm';
 import { Building } from './Building.entity';
+import { Facility } from './Facilities.entity';
 
 @Entity('rooms')
 export class Rooms {
@@ -14,10 +14,23 @@ export class Rooms {
   nameAr: string;
 
   @Column({ name: 'building_type', type: 'varchar', length: 50 })
-  buildingType: string;
+  buildingType: string; 
 
-  @Column({ name: 'room_type', type: 'varchar', length: 50 })
-  roomType: string;
+  @Column({
+    name: 'room_type',
+    type: 'enum',
+    enum: ['single', 'double', 'twin'],
+    default: 'double'
+  })
+  roomType: 'single' | 'double' | 'twin'
+
+  @Column({
+    name: 'bed_type',
+    type: 'enum',
+    enum: ['single', 'double', 'queen', 'king', 'twin'],
+    default: 'double'
+  })
+  bedType: 'single' | 'double' | 'queen' | 'king' | 'twin';
 
   @Column({ name: 'max_guests', type: 'int' })
   maxGuests: number;
@@ -73,4 +86,18 @@ export class Rooms {
   @ManyToOne(() => Building, (building) => building.rooms)
   @JoinColumn({ name: 'building_type', referencedColumnName: 'type' })
   building: Building;
+
+  @ManyToMany(() => Facility)
+  @JoinTable({
+    name: 'room_facilities',
+    joinColumn: {
+      name: 'room_id',
+      referencedColumnName: 'id'
+    },
+    inverseJoinColumn: {
+      name: 'facility_id',
+      referencedColumnName: 'id'
+    }
+  })
+  facilities: Facility[];
 }

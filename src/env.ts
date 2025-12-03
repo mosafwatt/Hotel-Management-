@@ -21,7 +21,7 @@ db: {
   username: process.env.DB_USERNAME,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
-  synchronize: process.env.DB_SYNCHRONIZE === 'true',
+  synchronize: process.env.DB_SYNCHRONIZE === 'false',
   logging: process.env.DB_LOGGING === 'true',
   sslMode: process.env.DB_SSLMODE || 'required',
 },
@@ -33,7 +33,19 @@ db: {
     refreshExpiration: process.env.JWT_REFRESH_EXPIRATION || '7d',
   },
 
-
+  redis: {
+    host: process.env.REDIS_HOST,
+    port: process.env.REDIS_PORT,
+    username: process.env.REDIS_USERNAME,
+    password: process.env.REDIS_PASSWORD,
+    tls: process.env.REDIS_TLS,
+    ttl: process.env.REDIS_TEMP_USER_TTL,
+    redisUrl: process.env.REDIS_URL,
+  },
+  otp: {
+    expiryMinutes: parseInt(process.env.OTP_EXPIRY_MINUTES || '10'),
+    maxAttempts: parseInt(process.env.OTP_MAX_ATTEMPTS || '3'),
+  },
   whatsapp: {
     apiUrl: process.env.ULTRAMSG_URL || 'https://api.ultramsg.com/instance151753/',
     instanceId: process.env.ULTRAMSG_INSTANCE_ID || 'instance151753',

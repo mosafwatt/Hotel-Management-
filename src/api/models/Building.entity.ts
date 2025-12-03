@@ -1,10 +1,17 @@
-
-import { Entity, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn, OneToMany } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, OneToMany } from 'typeorm';
 import { Rooms } from './Room.entity';
+import { Package } from './Package.entity'; 
 
 @Entity('buildings')
 export class Building {
-  @PrimaryColumn({ type: 'varchar', length: 50 })
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({
+    type: 'varchar',
+    length: 50,
+    unique: true // Add unique constraint
+  })
   type: string; // 'el_souq' or 'garden'
 
   @Column({ name: 'name_en', type: 'varchar', length: 255 })
@@ -29,10 +36,10 @@ export class Building {
   offerKindAr: string;
 
   @Column({ name: 'packages_en', type: 'text', nullable: true })
-  packagesEn: string;
+  packagesEn: string; // This is a text field, not a relation
 
   @Column({ name: 'packages_ar', type: 'text', nullable: true })
-  packagesAr: string;
+  packagesAr: string; // This is a text field, not a relation
 
   @Column({ name: 'badge', type: 'varchar', length: 100, nullable: true })
   badge: string;
@@ -48,4 +55,8 @@ export class Building {
 
   @OneToMany(() => Rooms, (room) => room.building)
   rooms: Rooms[];
+
+  // ADD THIS RELATION for packages
+  @OneToMany(() => Package, (pkg) => pkg.building)
+  packages: Package[];
 }

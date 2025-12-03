@@ -8,6 +8,7 @@ import { JwtStrategy } from '../middlewares/JwtStrategy';
 import { User } from '../models/User.entity';
 import { RefreshToken } from '../models/RefreshToken.entity';
 import { WhatsAppProvider } from '../../providers/WhatsAppProvider';
+import { RedisProvider } from '../../providers/RedisProvider';
 
 @Module({
   imports: [
@@ -16,7 +17,7 @@ import { WhatsAppProvider } from '../../providers/WhatsAppProvider';
     JwtModule.register({}),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, WhatsAppProvider],
+  providers: [AuthService, JwtStrategy, WhatsAppProvider, RedisProvider],
   exports: [AuthService],
 })
 export class AuthModule {}

@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery, ApiConsumes, ApiBody} from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { RoomService } from '../../services/RoomService';
+import { AvailabilityService } from '../../services/AvailabilityService'
 import { Rooms } from '../../models/Room.entity';
 import { CreateRoomDto } from './requests/CreateRoomDto';
 import { UpdateRoomDto } from './requests/UpdateRoomDto';
@@ -15,11 +16,13 @@ import { RecommendedRoomsDto } from './requests/RecommendedRoomsDto';
 @ApiTags('Rooms')
 @Controller('rooms')
 export class RoomsController {
-  constructor(private readonly roomService: RoomService) {}
+  constructor(
+    private readonly roomService: RoomService,
+  private readonly availabilityService: AvailabilityService) {}
 
   @Post()
   @UseInterceptors(FileInterceptor('image'))
-  @ApiConsumes('multipart/form-data')
+    @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Create a new room' })
   @ApiBody({ description: 'Create room with image upload', type: CreateRoomDto})
   @ApiResponse({
@@ -376,6 +379,85 @@ export class RoomsController {
       room.showScreen,
       room.showDosh,
       room.showWifi,
+    );
+  }
+ @Get('availability/building/:buildingType')
+  @ApiOperation({ summary: 'Get building availability' })
+  @ApiHeader({
+    name: 'Accept-Language',
+    description: 'Language preference (en/ar)',
+    required: false,
+    example: 'en',
+  })
+  @ApiQuery({ name: 'checkinMonth', type: String, required: false })
+  @ApiQuery({ name: 'checkoutMonth', type: String, required: false })
+  async getBuildingAvailability(
+    @Param('buildingType') buildingType: BuildingType,
+    @Query('checkinMonth') checkinMonth?: string,
+    @Query('checkoutMonth') checkoutMonth?: string,
+  ) {
+    return await this.availabilityService.getBuildingAvailability(
+      buildingType,
+      checkinMonth,
+      checkoutMonth
+    );
+  }
+
+  @Get('availability/room/:roomId')
+  @ApiOperation({ summary: 'Check room availability' })
+  @ApiQuery({ name: 'checkinMonth', type: String, required: true })
+  @ApiQuery({ name: 'checkoutMonth', type: String, required: true })
+  async checkRoomAvailability(
+    @Param('roomId') roomId: string,
+    @Query('checkinMonth') checkinMonth: string,
+    @Query('checkoutMonth') checkoutMonth: string,
+  ) {
+    return await this.availabilityService.checkRoomAvailability(
+      roomId,
+      checkinMonth,
+      checkoutMonth
+    );
+  }
+
+  @Get('availability/available-rooms')
+  @ApiOperation({ summary: 'Get available rooms for period' })
+  async getAvailableRooms(
+    @Query('building') building: BuildingType,
+    @Query('checkinMonth') checkinMonth: string,
+    @Query('checkoutMonth') checkoutMonth: string,
+    @Query('roomType') roomType?: string,
+    @Query('bedType') bedType?: string,
+    @Query('minGuests') minGuests?: number,
+    @Query('maxPrice') maxPrice?: number,
+  ) {
+    const filters = {
+      roomType,
+      bedType,
+      minGuests: minGuests ? parseInt(minGuests.toString()) : undefined,
+      maxPriceSar: maxPrice ? parseFloat(maxPrice.toString()) : undefined,
+    };
+
+    return await this.availabilityService.getAvailableRoomsForPeriod(
+      building,
+      checkinMonth,
+      checkoutMonth,
+      filters
+    );
+  }
+
+  @Get('availability/calendar/:buildingType')
+  @ApiOperation({ summary: 'Get monthly availability calendar' })
+  @ApiQuery({ name: 'year', type: Number, required: true })
+  @ApiQuery({ name: 'month', type: Number, required: true })
+  async getAvailabilityCalendar(
+    @Param('buildingType') buildingType: BuildingType,
+    @Query('year') year: number,
+    @Query('month') month: number,
+  ) {
+    return await this.availabilityService.getMonthlyAvailabilityCalendar(
+      buildingType,
+      year,
+      month
     );
   }
 
