@@ -21,7 +21,7 @@ export class CreateTables1764714502546 implements MigrationInterface {
         "badge" character varying(100),
         "is_active" boolean NOT NULL DEFAULT true,
         "created_at" TIMESTAMP NOT NULL DEFAULT now(),
-        "updated_at" TIMESTAMP NOT NULL DEFAULT now(),r
+        "updated_at" TIMESTAMP NOT NULL DEFAULT now(),
         CONSTRAINT "PK_bc65c1acce268c383e41a69003a" PRIMARY KEY ("id"),
         CONSTRAINT "UQ_buildings_type" UNIQUE ("type")
     )`);
