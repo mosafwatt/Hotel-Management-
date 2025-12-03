@@ -128,7 +128,6 @@ constructor(
 
 async findAllActive(buildingType?: string): Promise<Package[]> {
   const whereCondition: any = { isActive: true };
-
   if (buildingType) {
     whereCondition.buildingType = buildingType;
   }

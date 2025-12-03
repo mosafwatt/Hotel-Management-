@@ -86,7 +86,8 @@ async update(
     });
   }
 
- @Get('all')
+// Update the controller with building type header
+@Get('all')
 @ApiOperation({ summary: 'Get all packages for packages page' })
 @ApiHeader({
   name: 'Accept-Language',
@@ -100,11 +101,10 @@ async update(
   required: false,
   example: 'SAR',
 })
-@ApiQuery({
-  name: 'buildingType',
-  description: 'Filter packages by building type (el_souq, garden, etc.)',
+@ApiHeader({
+  name: 'Building-Type', // New header for building type filter
+  description: 'Filter by building type (e.g., el_souq, garden)',
   required: false,
-  type: String,
   example: 'el_souq',
 })
 @ApiResponse({
@@ -115,7 +115,7 @@ async update(
 async getAllPackages(
   @Headers('Accept-Language') lang: string = 'en',
   @Headers('Currency') currencyHeader: string = 'SAR',
-  @Query('buildingType') buildingType?: string,
+  @Headers('Building-Type') buildingType: string,
 ): Promise<PackageResponse[]> {
   const packages = await this.packageService.findAllActive(buildingType);
 
