@@ -126,13 +126,19 @@ constructor(
     });
   }
 
-  async findAllActive(): Promise<Package[]> {
-    return this.packageRepository.find({
-      where: { isActive: true },
-      relations: ['building', 'facilities'],
-      order: { createdAt: 'DESC' }
-    });
+async findAllActive(buildingType?: string): Promise<Package[]> {
+  const whereCondition: any = { isActive: true };
+
+  if (buildingType) {
+    whereCondition.buildingType = buildingType;
   }
+
+  return this.packageRepository.find({
+    where: whereCondition,
+    relations: ['building', 'facilities'],
+    order: { createdAt: 'DESC' }
+  });
+}
 
   async findHomePagePackages(limit: number = 3): Promise<Package[]> {
     return this.packageRepository.find({

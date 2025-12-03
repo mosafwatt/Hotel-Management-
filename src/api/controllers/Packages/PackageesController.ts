@@ -86,53 +86,61 @@ async update(
     });
   }
 
-  @Get('all')
-  @ApiOperation({ summary: 'Get all packages for packages page' })
-  @ApiHeader({
-    name: 'Accept-Language',
-    description: 'Language preference (en/ar)',
-    required: false,
-    example: 'en',
-  })
-  @ApiHeader({
-    name: 'Currency',
-    description: 'Currency preference (SAR/USD)',
-    required: false,
-    example: 'SAR',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'All packages retrieved successfully',
-    type: [PackageResponse],
-  })
-  async getAllPackages(
-    @Headers('Accept-Language') lang: string = 'en',
-    @Headers('Currency') currencyHeader: string = 'SAR',
-  ): Promise<PackageResponse[]> {
-    const packages = await this.packageService.findAllActive();
+ @Get('all')
+@ApiOperation({ summary: 'Get all packages for packages page' })
+@ApiHeader({
+  name: 'Accept-Language',
+  description: 'Language preference (en/ar)',
+  required: false,
+  example: 'en',
+})
+@ApiHeader({
+  name: 'Currency',
+  description: 'Currency preference (SAR/USD)',
+  required: false,
+  example: 'SAR',
+})
+@ApiQuery({
+  name: 'buildingType',
+  description: 'Filter packages by building type (el_souq, garden, etc.)',
+  required: false,
+  type: String,
+  example: 'el_souq',
+})
+@ApiResponse({
+  status: 200,
+  description: 'All packages retrieved successfully',
+  type: [PackageResponse],
+})
+async getAllPackages(
+  @Headers('Accept-Language') lang: string = 'en',
+  @Headers('Currency') currencyHeader: string = 'SAR',
+  @Query('buildingType') buildingType?: string,
+): Promise<PackageResponse[]> {
+  const packages = await this.packageService.findAllActive(buildingType);
 
-    return packages.map(pkg => {
-      const isUSD = currencyHeader === 'USD';
-      const currency = isUSD
-        ? (lang === 'ar' ? pkg.currencyUSDAr : pkg.currencyUSDEn)
-        : (lang === 'ar' ? pkg.currencySarAr : pkg.currencySarEn);
-      const price = isUSD ? pkg.priceUsd : pkg.priceSar;
-      const description = lang === 'ar' ? pkg.descriptionAr : pkg.descriptionEn;
-      const offerKind = lang === 'ar' ? pkg.offerKindAr : pkg.offerKindEn;
-      const packages = lang === 'ar' ? pkg.packagesAr : pkg.packagesEn;
+  return packages.map(pkg => {
+    const isUSD = currencyHeader === 'USD';
+    const currency = isUSD
+      ? (lang === 'ar' ? pkg.currencyUSDAr : pkg.currencyUSDEn)
+      : (lang === 'ar' ? pkg.currencySarAr : pkg.currencySarEn);
+    const price = isUSD ? pkg.priceUsd : pkg.priceSar;
+    const description = lang === 'ar' ? pkg.descriptionAr : pkg.descriptionEn;
+    const offerKind = lang === 'ar' ? pkg.offerKindAr : pkg.offerKindEn;
+    const packages = lang === 'ar' ? pkg.packagesAr : pkg.packagesEn;
 
-      return new PackageResponse(
-        pkg.id,
-        description,
-        price,
-        currency,
-        pkg.image,
-        pkg.badge,
-        offerKind,
-        packages,
-      );
-    });
-  }
+    return new PackageResponse(
+      pkg.id,
+      description,
+      price,
+      currency,
+      pkg.image,
+      pkg.badge,
+      offerKind,
+      packages,
+    );
+  });
+}
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a package by ID' })
