@@ -46,7 +46,7 @@ jobs:
                 containers:
                   - name: migration
                     image: $IMAGE
-                    command: ["node", "dist/node_modules/typeorm/cli.js", "migration:run", "-d", "dist/data-source.js"]
+                    command: ["node", "node_modules/typeorm/cli.js", "migration:run", "-d", "dist/data-source.js"]
                     envFrom:
                       - secretRef:
                           name: backend-booking-secrets
