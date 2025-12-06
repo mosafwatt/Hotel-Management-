@@ -2,9 +2,10 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery, ApiConsumes, ApiBody} from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { BuildingService } from '../../services/BuildingService';
-import { CreateBuildingDto, UpdateBuildingDto } from './requests/BuildingSearchDto';
-import { BuildingResponse } from '../Rooms/responses/BuildingResponse';
+import { BuildingSearchDto, CreateBuildingDto, UpdateBuildingDto, BuildingType } from './requests/BuildingSearchDto';
+import { BuildingResponse } from './responses/BuildingResponse';
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
+import { CURRENCIES, Language } from '@/utils/constants/currencies.constants';
 
 @ApiTags('Buildings')
 @Controller('buildings')
@@ -136,34 +137,74 @@ export class BuildingsController {
     return new SuccessMessageResponse('Default buildings initialized successfully');
   }
 
-  private mapBuildingToResponse(building: any, lang: string = 'en'): BuildingResponse {
-    const description = lang === 'ar' ? building.descriptionAr : building.descriptionEn;
-    const offerKind = lang === 'ar' ? building.offerKindAr : building.offerKindEn;
-    const packages = lang === 'ar' ? building.packagesAr : building.packagesEn;
+  @Get('building-search')
+@ApiOperation({ summary: 'Search rooms by building with optional filters' })
+@ApiHeader({
+  name: 'Accept-Language',
+  description: 'Language preference (en/ar)',
+  required: false,
+  example: 'en',
+})
+@ApiQuery({ name: 'building', enum: BuildingType, required: true })
+@ApiQuery({ name: 'checkinDate', type: String, required: false })
+@ApiQuery({ name: 'checkoutDate', type: String, required: false })
+@ApiQuery({ name: 'persons', type: Number, required: false })
+@ApiResponse({
+  status: 200,
+  description: 'Building rooms retrieved successfully',
+  type: BuildingResponse,
+})
+async searchByBuilding(
+  @Query() buildingSearchDto: BuildingSearchDto,
+  @Headers('Accept-Language') lang: string = 'en',
+): Promise<BuildingResponse> {
+  const buildingData = await this.buildingService.searchByBuilding(buildingSearchDto);
 
-    // Calculate room stats
-    const totalRooms = building.rooms ? building.rooms.length : 0;
-    const availableRooms = building.rooms ? building.rooms.filter(room => room.isAvailable).length : 0;
+  // Get availability based on dates
+  const availability = await this.buildingService.getBuildingAvailability(
+    buildingSearchDto.building,
+    buildingSearchDto.checkinDate,
+    buildingSearchDto.checkoutDate
+  );
 
-    return new BuildingResponse(
-      building.type,
-      description,
-      description,
-      building.priceSar || 0,
-      building.priceUsd || 0,
-      'ر.س',
-      'SAR',
-      'دولار',
-      'USD',
-      building.imageUrl,
-      building.badge,
-      offerKind,
-      offerKind,
-      packages,
-      packages,
-      building.type,
-      totalRooms,
-      availableRooms,
-    );
-  }
+  // Use the same mapping method as your other endpoints
+  return this.mapBuildingToResponse({
+    ...buildingData,
+    rooms: [], // Add empty rooms array since you're calculating availability separately
+  }, lang);
+}
+
+private mapBuildingToResponse(building: any, lang: string = 'en'): BuildingResponse {
+// Validate language input
+  const language: Language = (lang === 'ar' || lang === 'en') ? lang : 'en';
+
+  // Select language-specific values
+  const description = language === 'ar' ? building.descriptionAr : building.descriptionEn;
+  const offerKind = language === 'ar' ? building.offerKindAr : building.offerKindEn;
+  const packages = language === 'ar' ? building.packagesAr : building.packagesEn;
+
+  // Get currency values from constants
+  const currencySar = CURRENCIES.SAR[language];
+  const currencyUSD = CURRENCIES.USD[language];
+
+  // Calculate room stats
+  const totalRooms = building.rooms?.length || 0;
+  const availableRooms = building.rooms?.filter(room => room.isAvailable).length || 0;
+
+  return new BuildingResponse(
+    building.id,
+    description,
+    building.priceSar || 0,
+    building.priceUsd || 0,
+    currencySar,
+    currencyUSD,
+    building.imageUrl,
+    building.badge,
+    offerKind,
+    packages,
+    building.type,
+    totalRooms,
+    availableRooms,
+  );
+}
 }

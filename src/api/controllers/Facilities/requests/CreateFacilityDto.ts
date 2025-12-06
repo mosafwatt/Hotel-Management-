@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, IsArray, IsEnum } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsString, IsNotEmpty, IsOptional, IsArray, IsEnum, ValidateNested } from 'class-validator';
 
 export enum FacilityType {
   AMENITIES = 'amenities',
@@ -49,6 +50,8 @@ export class CreateFacilityDto {
   titleAr: string;
 
   @ApiProperty({ type: [FacilityOptionDto], required: false })
+  @ValidateNested({ each: true })
+  @Type(() => FacilityOptionDto)
   @IsArray()
   @IsOptional()
   options?: FacilityOptionDto[];

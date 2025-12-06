@@ -9,8 +9,7 @@ import { BuildingService } from '../services/BuildingService';
 import { AvailabilityService } from '../services/AvailabilityService';
 import { Building } from '../models/Building.entity';
 import { Facility } from '../models/Facilities.entity';
-import { Booking, BookingRoom } from '../models/Booking.entity';
-import{  BookingsModule } from '../modules/BookingsModule'
+import { Booking } from '../models/Booking.entity';
 
 
 @Module({
@@ -20,10 +19,9 @@ import{  BookingsModule } from '../modules/BookingsModule'
       Building,
       Booking,
       Facility,
-      BookingRoom,
 
     ]),
-     BookingsModule,
+
   ],
   controllers: [RoomsController],
   providers: [

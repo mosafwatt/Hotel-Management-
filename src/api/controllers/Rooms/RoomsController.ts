@@ -6,10 +6,10 @@ import { AvailabilityService } from '../../services/AvailabilityService'
 import { Rooms } from '../../models/Room.entity';
 import { CreateRoomDto } from './requests/CreateRoomDto';
 import { UpdateRoomDto } from './requests/UpdateRoomDto';
-import { RoomSearchDto, Building, RoomType, Season, Availability } from './requests/RoomSearchDto';
+import { RoomSearchDto, Building, RoomType, Season, Availability, BedType } from './requests/RoomSearchDto';
 import { BuildingSearchDto, BuildingType } from '../Buildings/requests/BuildingSearchDto';
 import { RoomResponse } from './responses/RoomResponse';
-import { BuildingResponse } from './responses/BuildingResponse'
+import { BuildingResponse } from '../Buildings/responses/BuildingResponse'
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 import { RecommendedRoomsDto } from './requests/RecommendedRoomsDto';
 
@@ -33,15 +33,13 @@ export class RoomsController {
   async create(
     @Body() createRoomDto: CreateRoomDto,
     @UploadedFile() imageFile?: Express.Multer.File,
-    @Headers('Accept-Language') lang: string = 'en',
-    @Headers('Currency') currencyHeader: string = 'SAR',
   ): Promise<RoomResponse> {
     if (imageFile) {
       createRoomDto.image = `data:${imageFile.mimetype};base64,${imageFile.buffer.toString('base64')}`;
     }
 
     const room = await this.roomService.create(createRoomDto);
-    return this.mapRoomToResponse(room, lang, currencyHeader);
+    return this.mapRoomToResponse(room, 'en', 'SAR');
   }
 
   @Patch(':id')
@@ -79,7 +77,18 @@ export class RoomsController {
   @ApiQuery({ name: 'building', enum: Building, required: false })
   @ApiQuery({ name: 'availability', enum: Availability, required: false })
   @ApiQuery({ name: 'guests', type: Number, required: false })
-  @ApiQuery({ name: 'roomType', enum: RoomType, required: false })
+  @ApiQuery({
+  name: 'roomType',
+  enum: RoomType,
+  description: 'Room types: single, double, standard, deluxe, twin, suite, executive_suite, connecting_room',
+  required: false
+})
+@ApiQuery({
+  name: 'bedType',
+  enum: BedType,
+  description: 'Bed types: single_bed, twin_beds, queen_bed, king_bed, extra_bed, sofa_bed, bunk_bed',
+  required: false
+})
   @ApiQuery({ name: 'season', enum: Season, required: false })
   @ApiQuery({ name: 'roomCount', type: Number, required: false })
   @ApiQuery({ name: 'search', type: String, required: false })
@@ -206,57 +215,57 @@ export class RoomsController {
     return new SuccessMessageResponse('Room deleted successfully');
   }
 
-  @Get('building-search')
-  @ApiOperation({ summary: 'Search rooms by building with optional filters' })
-  @ApiHeader({
-    name: 'Accept-Language',
-    description: 'Language preference (en/ar)',
-    required: false,
-    example: 'en',
-  })
-  @ApiQuery({ name: 'building', enum: BuildingType, required: true })
-  @ApiQuery({ name: 'checkinDate', type: String, required: false })
-  @ApiQuery({ name: 'checkoutDate', type: String, required: false })
-  @ApiQuery({ name: 'persons', type: Number, required: false })
-  @ApiResponse({
-    status: 200,
-    description: 'Building rooms retrieved successfully',
-    type: BuildingResponse,
-  })
-  async searchByBuilding(
-    @Query() buildingSearchDto: BuildingSearchDto,
-    @Headers('Accept-Language') lang: string = 'en',
-  ): Promise<BuildingResponse> {
-    const buildingData = await this.roomService.searchByBuilding(buildingSearchDto);
+  // @Get('building-search')
+  // @ApiOperation({ summary: 'Search rooms by building with optional filters' })
+  // @ApiHeader({
+  //   name: 'Accept-Language',
+  //   description: 'Language preference (en/ar)',
+  //   required: false,
+  //   example: 'en',
+  // })
+  // @ApiQuery({ name: 'building', enum: BuildingType, required: true })
+  // @ApiQuery({ name: 'checkinDate', type: String, required: false })
+  // @ApiQuery({ name: 'checkoutDate', type: String, required: false })
+  // @ApiQuery({ name: 'persons', type: Number, required: false })
+  // @ApiResponse({
+  //   status: 200,
+  //   description: 'Building rooms retrieved successfully',
+  //   type: BuildingResponse,
+  // })
+  // async searchByBuilding(
+  //   @Query() buildingSearchDto: BuildingSearchDto,
+  //   @Headers('Accept-Language') lang: string = 'en',
+  // ): Promise<BuildingResponse> {
+  //   const buildingData = await this.roomService.searchByBuilding(buildingSearchDto);
 
-    // Get availability based on dates
-    const availability = await this.roomService.getBuildingAvailability(
-      buildingSearchDto.building,
-      buildingSearchDto.checkinDate,
-      buildingSearchDto.checkoutDate
-    );
+  //   // Get availability based on dates
+  //   const availability = await this.roomService.getBuildingAvailability(
+  //     buildingSearchDto.building,
+  //     buildingSearchDto.checkinDate,
+  //     buildingSearchDto.checkoutDate
+  //   );
 
-    return new BuildingResponse(
-      buildingData.id,
-      buildingData.descriptionEn,
-      buildingData.descriptionAr,
-      buildingData.priceSar,
-      buildingData.priceUsd,
-      buildingData.currencySarAr,
-      buildingData.currencySarEn,
-      buildingData.currencyUSDAr,
-      buildingData.currencyUSDEn,
-      buildingData.image,
-      buildingData.badge,
-      buildingData.offerKindEn,
-      buildingData.offerKindAr,
-      buildingData.packagesEn,
-      buildingData.packagesAr,
-      buildingData.buildingType,
-      availability.totalRooms,
-      availability.availableRooms,
-    );
-  }
+  //   return new BuildingResponse(
+  //     buildingData.id,
+  //     buildingData.descriptionEn,
+  //     buildingData.descriptionAr,
+  //     buildingData.priceSar,
+  //     buildingData.priceUsd,
+  //     buildingData.currencySarAr,
+  //     buildingData.currencySarEn,
+  //     buildingData.currencyUSDAr,
+  //     buildingData.currencyUSDEn,
+  //     buildingData.image,
+  //     buildingData.badge,
+  //     buildingData.offerKindEn,
+  //     buildingData.offerKindAr,
+  //     buildingData.packagesEn,
+  //     buildingData.packagesAr,
+  //     buildingData.buildingType,
+  //     availability.totalRooms,
+  //     availability.availableRooms,
+  //   );
+  // }
 
   @Get('recommended')
   @ApiOperation({ summary: 'Get recommended rooms with similar amenities' })

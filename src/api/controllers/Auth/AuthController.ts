@@ -47,7 +47,6 @@ export class AuthController {
       result.user.fullName,
       result.user.mobileNumber,
       result.user.email,
-      result.user.createdAt
     );
   }
 
@@ -81,7 +80,6 @@ export class AuthController {
       result.user.fullName,
       result.user.mobileNumber,
       result.user.email,
-      result.user.createdAt
     );
   }
 
@@ -104,7 +102,6 @@ export class AuthController {
           fullName: result.user.fullName,
           mobileNumber: result.user.mobileNumber,
           email: result.user.email,
-          createdAt: result.user.createdAt,
         }
       );
     }

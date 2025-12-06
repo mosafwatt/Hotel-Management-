@@ -1,16 +1,26 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsNumber, IsBoolean, IsOptional, IsEnum, IsArray, Min, Max } from 'class-validator';
 
+
 export enum BedType {
-  SINGLE = 'single',
-  DOUBLE = 'double',
-  TWIN = 'twin'
+  SINGLE_BED = 'single_bed',
+  TWIN_BEDS = 'twin_beds',
+  QUEEN_BED = 'queen_bed',
+  KING_BED = 'king_bed',
+  EXTRA_BED = 'extra_bed',
+  SOFA_BED = 'sofa_bed',
+  BUNK_BED = 'bunk_bed'
 }
 
 export enum RoomType {
   SINGLE = 'single',
   DOUBLE = 'double',
-  TWIN = 'twin'
+  STANDARD = 'standard',
+  DELUXE = 'deluxe',
+  TWIN = 'twin',
+  SUITE = 'suite',
+  EXECUTIVE_SUITE = 'executive_suite',
+  CONNECTING_ROOM = 'connecting_room'
 }
 
 export class CreateRoomDto {
@@ -30,7 +40,7 @@ export class CreateRoomDto {
   @IsEnum(RoomType)
   roomType: RoomType;
 
-  @ApiProperty({ example: 'double', enum: BedType })
+  @ApiProperty({ example: 'queen_bed', enum: BedType })
   @IsEnum(BedType)
   bedType: BedType;
 

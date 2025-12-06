@@ -1,8 +1,8 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, In, LessThan, MoreThan, Not, IsNull } from 'typeorm';
+import { Repository, In, LessThan, MoreThan } from 'typeorm';
 import { Building } from '../models/Building.entity';
-import { Booking, BookingRoom } from '../models/Booking.entity';
+import { Booking } from '../models/Booking.entity';
 import { Rooms } from '../models/Room.entity';
 import { BuildingType } from '../controllers/Buildings/requests/BuildingSearchDto';
 import { Logger } from '../../lib/logger';
@@ -18,8 +18,6 @@ export class AvailabilityService {
     private bookingRepository: Repository<Booking>,
     @InjectRepository(Rooms)
     private roomRepository: Repository<Rooms>,
-    @InjectRepository(BookingRoom)
-    private bookingRoomRepository: Repository<BookingRoom>,
   ) {
     this.logger = new Logger('AvailabilityService');
   }
@@ -94,7 +92,12 @@ export class AvailabilityService {
     const conflictingBookings = await this.getConflictingBookings(roomIds, checkin, checkout);
 
     // Get room IDs that are booked during requested period
-    const bookedRoomIds = this.extractBookedRoomIds(conflictingBookings);
+    const bookedRoomIds = new Set<string>();
+    conflictingBookings.forEach(booking => {
+      if (booking.roomId) {
+        bookedRoomIds.add(booking.roomId);
+      }
+    });
 
     // Calculate availability
     const availableRooms = buildingData.rooms.filter(room =>
@@ -128,7 +131,7 @@ export class AvailabilityService {
   ): Promise<{
     isAvailable: boolean;
     conflicts?: Array<{
-      bookingReference: string;
+      bookingId: string;
       checkinMonth: Date;
       checkoutMonth: Date;
       status: string;
@@ -159,17 +162,16 @@ export class AvailabilityService {
       throw new BadRequestException('Checkout month must be after checkin month');
     }
 
-    // Get conflicting bookings using QueryBuilder
-    const conflictingBookings = await this.bookingRepository
-      .createQueryBuilder('booking')
-      .innerJoinAndSelect('booking.bookingRooms', 'bookingRooms')
-      .where('bookingRooms.room_id = :roomId', { roomId })
-      .andWhere('booking.booking_status IN (:...statuses)', {
-        statuses: ['pending', 'confirmed', 'checked_in']
-      })
-      .andWhere('booking.checkin_month < :checkout', { checkout })
-      .andWhere('booking.checkout_month > :checkin', { checkin })
-      .getMany();
+    // Get conflicting bookings
+    const conflictingBookings = await this.bookingRepository.find({
+      where: {
+        roomId: roomId,
+        status: In(['pending', 'confirmed', 'checked_in']),
+        checkInDate: LessThan(checkout),
+        checkOutDate: MoreThan(checkin)
+      },
+      order: { checkInDate: 'ASC' }
+    });
 
     if (conflictingBookings.length === 0) {
       return { isAvailable: true };
@@ -177,10 +179,10 @@ export class AvailabilityService {
 
     // Format conflicts for response
     const conflicts = conflictingBookings.map(booking => ({
-      bookingReference: booking.bookingReference,
-      checkinMonth: booking.checkinMonth,
-      checkoutMonth: booking.checkoutMonth,
-      status: booking.bookingStatus
+      bookingId: booking.id,
+      checkinMonth: booking.checkInDate,
+      checkoutMonth: booking.checkOutDate,
+      status: booking.status
     }));
 
     return {
@@ -240,9 +242,16 @@ export class AvailabilityService {
     // Get all room IDs
     const roomIds = buildingData.rooms.map(room => room.id);
 
-    // Get conflicting bookings using proper TypeORM syntax
+    // Get conflicting bookings
     const conflictingBookings = await this.getConflictingBookings(roomIds, checkin, checkout);
-    const bookedRoomIds = this.extractBookedRoomIds(conflictingBookings);
+
+    // Extract booked room IDs
+    const bookedRoomIds = new Set<string>();
+    conflictingBookings.forEach(booking => {
+      if (booking.roomId) {
+        bookedRoomIds.add(booking.roomId);
+      }
+    });
 
     // Filter available rooms
     let availableRooms = buildingData.rooms.filter(room =>
@@ -326,17 +335,15 @@ export class AvailabilityService {
     const startOfMonth = new Date(year, month - 1, 1);
     const endOfMonth = new Date(year, month, 0);
 
-    // Get all bookings for this month using QueryBuilder
-    const monthBookings = await this.bookingRepository
-      .createQueryBuilder('booking')
-      .innerJoinAndSelect('booking.bookingRooms', 'bookingRooms')
-      .where('bookingRooms.room_id IN (:...roomIds)', { roomIds })
-      .andWhere('booking.booking_status IN (:...statuses)', {
-        statuses: ['pending', 'confirmed', 'checked_in']
-      })
-      .andWhere('booking.checkin_month <= :endOfMonth', { endOfMonth })
-      .andWhere('booking.checkout_month > :startOfMonth', { startOfMonth })
-      .getMany();
+    // Get all bookings for this month
+    const monthBookings = await this.bookingRepository.find({
+      where: {
+        roomId: In(roomIds),
+        status: In(['pending', 'confirmed', 'checked_in']),
+        checkInDate: LessThan(endOfMonth),
+        checkOutDate: MoreThan(startOfMonth)
+      }
+    });
 
     // Generate daily availability
     const dailyAvailability = [];
@@ -375,7 +382,7 @@ export class AvailabilityService {
     availableRoomIds: string[];
     unavailableRoomIds: string[];
     conflicts: Map<string, Array<{
-      bookingReference: string;
+      bookingId: string;
       checkinMonth: Date;
       checkoutMonth: Date;
     }>>;
@@ -389,7 +396,7 @@ export class AvailabilityService {
       throw new BadRequestException('Checkout month must be after checkin month');
     }
 
-    // Get all rooms using proper TypeORM syntax
+    // Get all rooms
     const rooms = await this.roomRepository.find({
       where: {
         id: In(roomIds),
@@ -407,33 +414,29 @@ export class AvailabilityService {
       };
     }
 
-    // Get conflicting bookings using QueryBuilder
-    const conflictingBookings = await this.bookingRepository
-      .createQueryBuilder('booking')
-      .innerJoinAndSelect('booking.bookingRooms', 'bookingRooms')
-      .where('bookingRooms.room_id IN (:...roomIds)', { roomIds: existingRoomIds })
-      .andWhere('booking.booking_status IN (:...statuses)', {
-        statuses: ['pending', 'confirmed', 'checked_in']
-      })
-      .andWhere('booking.checkin_month < :checkout', { checkout })
-      .andWhere('booking.checkout_month > :checkin', { checkin })
-      .getMany();
+    // Get conflicting bookings
+    const conflictingBookings = await this.bookingRepository.find({
+      where: {
+        roomId: In(existingRoomIds),
+        status: In(['pending', 'confirmed', 'checked_in']),
+        checkInDate: LessThan(checkout),
+        checkOutDate: MoreThan(checkin)
+      }
+    });
 
     // Group conflicts by room
     const conflictsMap = new Map<string, Array<any>>();
     conflictingBookings.forEach(booking => {
-      booking.bookingRooms?.forEach(br => {
-        if (br.roomId && existingRoomIds.includes(br.roomId)) {
-          if (!conflictsMap.has(br.roomId)) {
-            conflictsMap.set(br.roomId, []);
-          }
-          conflictsMap.get(br.roomId)?.push({
-            bookingReference: booking.bookingReference,
-            checkinMonth: booking.checkinMonth,
-            checkoutMonth: booking.checkoutMonth
-          });
+      if (booking.roomId && existingRoomIds.includes(booking.roomId)) {
+        if (!conflictsMap.has(booking.roomId)) {
+          conflictsMap.set(booking.roomId, []);
         }
-      });
+        conflictsMap.get(booking.roomId)?.push({
+          bookingId: booking.id,
+          checkinMonth: booking.checkInDate,
+          checkoutMonth: booking.checkOutDate
+        });
+      }
     });
 
     // Determine availability
@@ -459,27 +462,15 @@ export class AvailabilityService {
     checkin: Date,
     checkout: Date
   ): Promise<Booking[]> {
-    // Using QueryBuilder for complex queries with IN operator
-    return this.bookingRepository
-      .createQueryBuilder('booking')
-      .innerJoinAndSelect('booking.bookingRooms', 'bookingRooms')
-      .where('bookingRooms.room_id IN (:...roomIds)', { roomIds })
-      .andWhere('booking.booking_status IN (:...statuses)', {
-        statuses: ['pending', 'confirmed', 'checked_in']
-      })
-      .andWhere('booking.checkin_month < :checkout', { checkout })
-      .andWhere('booking.checkout_month > :checkin', { checkin })
-      .getMany();
-  }
-
-  private extractBookedRoomIds(bookings: Booking[]): Set<string> {
-    const bookedRoomIds = new Set<string>();
-    bookings.forEach(booking => {
-      booking.bookingRooms?.forEach(br => {
-        if (br.roomId) bookedRoomIds.add(br.roomId);
-      });
+    return this.bookingRepository.find({
+      where: {
+        roomId: In(roomIds),
+        status: In(['pending', 'confirmed', 'checked_in']),
+        checkInDate: LessThan(checkout),
+        checkOutDate: MoreThan(checkin)
+      },
+      order: { checkInDate: 'ASC' }
     });
-    return bookedRoomIds;
   }
 
   private parseMonthDate(monthString: string): Date {
@@ -499,14 +490,12 @@ export class AvailabilityService {
 
     bookings.forEach(booking => {
       if (
-        booking.checkinMonth <= date &&
-        booking.checkoutMonth > date
+        booking.checkInDate <= date &&
+        booking.checkOutDate > date &&
+        booking.roomId &&
+        roomIds.includes(booking.roomId)
       ) {
-        booking.bookingRooms?.forEach(br => {
-          if (br.roomId && roomIds.includes(br.roomId)) {
-            count++;
-          }
-        });
+        count++;
       }
     });
 
@@ -514,72 +503,170 @@ export class AvailabilityService {
   }
 
   /**
-   * Alternative method using Repository.find() syntax
+   * Get room availability statistics
    */
-  async getBookingsForRoomsInPeriod(
-    roomIds: string[],
-    checkin: Date,
-    checkout: Date
-  ): Promise<Booking[]> {
-    // Using Repository.find() with proper TypeORM syntax
-    return this.bookingRepository.find({
-      where: {
-        bookingRooms: {
-          roomId: In(roomIds)
-        },
-        bookingStatus: In(['pending', 'confirmed', 'checked_in']),
-        checkinMonth: LessThan(checkout),
-        checkoutMonth: MoreThan(checkin)
-      },
-      relations: ['bookingRooms']
+  async getRoomAvailabilityStats(
+    roomId: string,
+    startDate: Date,
+    endDate: Date
+  ): Promise<{
+    totalDays: number;
+    availableDays: number;
+    bookedDays: number;
+    bookings: Array<{
+      id: string;
+      checkInDate: Date;
+      checkOutDate: Date;
+      status: string;
+    }>;
+  }> {
+    const room = await this.roomRepository.findOne({
+      where: { id: roomId, isActive: true }
     });
+
+    if (!room) {
+      throw new BadRequestException('Room not found');
+    }
+
+    // Get all bookings for this room
+    const bookings = await this.bookingRepository.find({
+      where: {
+        roomId: roomId,
+        status: In(['pending', 'confirmed', 'checked_in']),
+        checkInDate: LessThan(endDate),
+        checkOutDate: MoreThan(startDate)
+      },
+      order: { checkInDate: 'ASC' }
+    });
+
+    // Calculate availability
+    const totalDays = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 3600 * 24));
+    let bookedDays = 0;
+
+    const bookingPeriods = bookings.map(booking => ({
+      id: booking.id,
+      checkInDate: booking.checkInDate,
+      checkOutDate: booking.checkOutDate,
+      status: booking.status
+    }));
+
+    // Simple calculation (could be improved for overlapping bookings)
+    bookings.forEach(booking => {
+      const bookingStart = booking.checkInDate > startDate ? booking.checkInDate : startDate;
+      const bookingEnd = booking.checkOutDate < endDate ? booking.checkOutDate : endDate;
+      const days = Math.ceil((bookingEnd.getTime() - bookingStart.getTime()) / (1000 * 3600 * 24));
+      bookedDays += Math.max(0, days);
+    });
+
+    const availableDays = Math.max(0, totalDays - bookedDays);
+
+    return {
+      totalDays,
+      availableDays,
+      bookedDays,
+      bookings: bookingPeriods
+    };
   }
 
   /**
-   * Get rooms that are definitely available (no bookings at all in period)
+   * Bulk check availability for multiple periods
    */
-  async getDefinitelyAvailableRooms(
-    building: BuildingType,
-    checkinMonth: string,
-    checkoutMonth: string
-  ): Promise<string[]> {
-    const checkin = this.parseMonthDate(checkinMonth);
-    const checkout = this.parseMonthDate(checkoutMonth);
+  async bulkAvailabilityCheck(
+    roomIds: string[],
+    periods: Array<{ checkin: string; checkout: string }>
+  ): Promise<Array<{
+    period: { checkin: string; checkout: string };
+    availableRoomIds: string[];
+    unavailableRoomIds: string[];
+  }>> {
+    const results = [];
 
-    // Get all rooms in building
-    const buildingData = await this.buildingRepository.findOne({
-      where: { type: building, isActive: true },
-      relations: ['rooms']
+    for (const period of periods) {
+      const checkin = this.parseMonthDate(period.checkin);
+      const checkout = this.parseMonthDate(period.checkout);
+
+      if (checkin >= checkout) {
+        throw new BadRequestException(`Invalid period: ${period.checkin} to ${period.checkout}`);
+      }
+
+      const availability = await this.checkMultipleRoomsAvailability(
+        roomIds,
+        period.checkin,
+        period.checkout
+      );
+
+      results.push({
+        period,
+        availableRoomIds: availability.availableRoomIds,
+        unavailableRoomIds: availability.unavailableRoomIds
+      });
+    }
+
+    return results;
+  }
+
+  /**
+   * Find alternative available rooms if requested room is not available
+   */
+  async findAlternativeRooms(
+    requestedRoomId: string,
+    checkinMonth: string,
+    checkoutMonth: string,
+    building: BuildingType,
+    filters?: {
+      roomType?: string;
+      bedType?: string;
+      minGuests?: number;
+      maxPriceSar?: number;
+    }
+  ): Promise<{
+    alternatives: Rooms[];
+    requestedRoomStatus: 'available' | 'unavailable' | 'inactive';
+  }> {
+    // First check if requested room is available
+    const requestedRoom = await this.roomRepository.findOne({
+      where: { id: requestedRoomId, isActive: true }
     });
 
-    if (!buildingData || !buildingData.rooms) {
-      return [];
+    if (!requestedRoom) {
+      return {
+        alternatives: [],
+        requestedRoomStatus: 'inactive'
+      };
     }
 
-    const roomIds = buildingData.rooms
-      .filter(room => room.isAvailable && room.isActive)
-      .map(room => room.id);
+    const availability = await this.checkRoomAvailability(
+      requestedRoomId,
+      checkinMonth,
+      checkoutMonth
+    );
 
-    if (roomIds.length === 0) {
-      return [];
+    if (availability.isAvailable) {
+      return {
+        alternatives: [],
+        requestedRoomStatus: 'available'
+      };
     }
 
-    // Find rooms that have NO bookings in this period
-    const roomsWithBookings = await this.bookingRoomRepository
-      .createQueryBuilder('bookingRoom')
-      .innerJoin('bookingRoom.booking', 'booking')
-      .where('bookingRoom.room_id IN (:...roomIds)', { roomIds })
-      .andWhere('booking.booking_status IN (:...statuses)', {
-        statuses: ['pending', 'confirmed', 'checked_in']
-      })
-      .andWhere('booking.checkin_month < :checkout', { checkout })
-      .andWhere('booking.checkout_month > :checkin', { checkin })
-      .select('DISTINCT bookingRoom.room_id')
-      .getRawMany();
+    // Requested room is not available, find alternatives
+    const availableRooms = await this.getAvailableRoomsForPeriod(
+      building,
+      checkinMonth,
+      checkoutMonth,
+      {
+        roomType: filters?.roomType || requestedRoom.roomType,
+        bedType: filters?.bedType || requestedRoom.bedType,
+        minGuests: filters?.minGuests || requestedRoom.maxGuests,
+        maxPriceSar: filters?.maxPriceSar,
+      }
+    );
 
-    const bookedRoomIds = roomsWithBookings.map(r => r.room_id);
+    // Remove requested room from alternatives if it's in the list
+    const alternatives = availableRooms.rooms.filter(room => room.id !== requestedRoomId);
 
-    // Return rooms that are not in the booked list
-    return roomIds.filter(roomId => !bookedRoomIds.includes(roomId));
+    return {
+      alternatives,
+      requestedRoomStatus: 'unavailable'
+    };
   }
 }

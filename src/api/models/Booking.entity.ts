@@ -1,51 +1,46 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
 import { User } from './User.entity';
 import { Rooms } from './Room.entity';
-import { Package } from './Package.entity';
 
 @Entity('bookings')
 export class Booking {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'booking_reference', type: 'varchar', length: 50, unique: true })
-  bookingReference: string;
-
-  @ManyToOne(() => User)
-  @JoinColumn({ name: 'user_id' })
-  user: User;
-
-  @Column({ name: 'user_id' })
+  @Column({ name: 'user_id', type: 'uuid' })
   userId: string;
 
-  @Column({ name: 'checkin_month', type: 'date' })
-  checkinMonth: Date;
+  @Column({ name: 'room_id', type: 'uuid' })
+  roomId: string;
 
-  @Column({ name: 'checkout_month', type: 'date' })
-  checkoutMonth: Date;
+  @Column({ name: 'check_in_date', type: 'timestamp' })
+  checkInDate: Date;
 
-  @Column({ name: 'number_of_months', type: 'int' })
-  numberOfMonths: number;
+  @Column({ name: 'check_out_date', type: 'timestamp' })
+  checkOutDate: Date;
 
-  @Column({ name: 'number_of_guests', type: 'int' })
+  @Column({ name: 'number_of_guests', type: 'int', default: 1 })
   numberOfGuests: number;
 
+  @Column({ name: 'number_of_children', type: 'int', default: 0 })
+  numberOfChildren: number;
+
+  @Column({ name: 'stay_plan', type: 'varchar', length: 50 })
+  stayPlan: string; // e.g., "3 Months"
+
+  @Column({ name: 'monthly_rent', type: 'decimal', precision: 10, scale: 2 })
+  monthlyRent: number;
+
+  @Column({ name: 'total_rent', type: 'decimal', precision: 10, scale: 2 })
+  totalRent: number;
+
   @Column({
-    name: 'booking_status',
+    name: 'status',
     type: 'enum',
-    enum: ['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled'],
-    default: 'pending'
+    enum: ['pending', 'confirmed', 'cancelled', 'completed'],
+    default: 'pending',
   })
-  bookingStatus: 'pending' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled';
-
-  @Column({ name: 'total_amount', type: 'decimal', precision: 10, scale: 2 })
-  totalAmount: number;
-
-  @Column({ name: 'currency', type: 'varchar', length: 3, default: 'SAR' })
-  currency: string;
-
-  @Column({ name: 'special_requests', type: 'text', nullable: true })
-  specialRequests: string;
+  status: 'pending' | 'confirmed' | 'cancelled' | 'completed';
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
@@ -53,67 +48,11 @@ export class Booking {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
-  @OneToMany(() => BookingRoom, bookingRoom => bookingRoom.booking)
-  bookingRooms: BookingRoom[];
+  @ManyToOne(() => User, (user) => user.bookings)
+  @JoinColumn({ name: 'user_id' })
+  user: User;
 
-  @OneToMany(() => BookingPackage, bookingPackage => bookingPackage.booking)
-  bookingPackages: BookingPackage[];
-}
-
-@Entity('booking_rooms')
-export class BookingRoom {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
-  @ManyToOne(() => Booking, booking => booking.bookingRooms)
-  @JoinColumn({ name: 'booking_id' })
-  booking: Booking;
-
-  @Column({ name: 'booking_id' })
-  bookingId: string;
-
-  @ManyToOne(() => Rooms)
+  @ManyToOne(() => Rooms, (room) => room.bookings)
   @JoinColumn({ name: 'room_id' })
   room: Rooms;
-
-  @Column({ name: 'room_id' })
-  roomId: string;
-
-  @Column({ name: 'quantity', type: 'int', default: 1 })
-  quantity: number;
-
-  @Column({ name: 'price_per_month', type: 'decimal', precision: 10, scale: 2 })
-  pricePerMonth: number;
-
-  @CreateDateColumn({ name: 'created_at' })
-  createdAt: Date;
-}
-
-@Entity('booking_packages')
-export class BookingPackage {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
-  @ManyToOne(() => Booking, booking => booking.bookingPackages)
-  @JoinColumn({ name: 'booking_id' })
-  booking: Booking;
-
-  @Column({ name: 'booking_id' })
-  bookingId: string;
-
-  @ManyToOne(() => Package)
-  @JoinColumn({ name: 'package_id' })
-  package: Package;
-
-  @Column({ name: 'package_id' })
-  packageId: string;
-
-  @Column({ name: 'quantity', type: 'int', default: 1 })
-  quantity: number;
-
-  @Column({ name: 'price', type: 'decimal', precision: 10, scale: 2 })
-  price: number;
-
-  @CreateDateColumn({ name: 'created_at' })
-  createdAt: Date;
 }

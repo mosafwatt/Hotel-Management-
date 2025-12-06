@@ -32,32 +32,42 @@ async function bootstrap() {
   );
 
   // Swagger documentation
-  const config = new DocumentBuilder()
-    .setTitle('Hotel Management API')
-    .setDescription('Hotel Management System REST API Documentation')
-    .setVersion('1.0')
-    .addTag('Authentication', 'Authentication endpoints')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'JWT',
-        description: 'Enter JWT token',
-        in: 'header',
-      },
-      'JWT-auth',
-    )
-    .build();
-
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document, {
-    swaggerOptions: {
-      persistAuthorization: true,
-      tagsSorter: 'alpha',
-      operationsSorter: 'alpha',
+const config = new DocumentBuilder()
+  .setTitle('Hotel Management API')
+  .setDescription('Hotel Management System REST API Documentation')
+  .setVersion('1.0')
+  .addTag('Authentication', 'Authentication endpoints')
+  .addBearerAuth(
+    {
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+      in: 'header',
     },
-  });
+    'JWT-auth',
+  )
+  .build();
+
+const document = SwaggerModule.createDocument(app, config);
+
+SwaggerModule.setup('api/docs', app, document, {
+  swaggerOptions: {
+    persistAuthorization: true,
+    withCredentials: true,
+    authAction: {
+      'JWT-auth': {
+        name: 'JWT-auth',
+        schema: {
+          type: 'http',
+          in: 'header',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+        },
+        value: '',
+      },
+    },
+  },
+});
 
   await app.listen(env.app.port);
 

@@ -1,5 +1,7 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, OneToMany} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, OneToMany, OneToOne } from 'typeorm';
 import { RefreshToken } from './RefreshToken.entity';
+import { BookingPreferences } from './BookingPreferences.entity';
+import { Booking } from './Booking.entity';
 
 @Entity('users')
 export class User {
@@ -18,8 +20,42 @@ export class User {
   @Column({ type: 'varchar', length: 255 })
   password: string;
 
+  @Column({ name: 'profile_image', type: 'varchar', length: 500, nullable: true })
+  profileImage: string;
+
+  @Column({ type: 'enum', enum: ['male', 'female'], nullable: true })
+  gender: 'male' | 'female';
+
+  @Column({ name: 'date_of_birth', type: 'date', nullable: true })
+  dateOfBirth: Date;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  nationality: string;
+
+  @Column({ name: 'passport_id', type: 'varchar', length: 50, nullable: true })
+  passportId: string;
+
   @Column({ name: 'is_verified', type: 'boolean', default: false })
   isVerified: boolean;
+
+  @Column({ name: 'loyalty_program_id', type: 'varchar', length: 50, nullable: true })
+  loyaltyProgramId: string;
+
+  @Column({
+    name: 'profile_status',
+    type: 'enum',
+    enum: ['active', 'inactive'],
+    default: 'active'
+  })
+  profileStatus: 'active' | 'inactive';
+
+  @Column({
+    name: 'vip_status',
+    type: 'enum',
+    enum: ['regular_guest', 'vip', 'vip_gold', 'vip_platinum', 'corporate_vip', 'high_profile'],
+    default: 'regular_guest'
+  })
+  vipStatus: 'regular_guest' | 'vip' | 'vip_gold' | 'vip_platinum' | 'corporate_vip' | 'high_profile';
 
   @Column({ name: 'otp_code', type: 'varchar', length: 10, nullable: true })
   otpCode: string;
@@ -35,4 +71,10 @@ export class User {
 
   @OneToMany(() => RefreshToken, (refreshToken) => refreshToken.user)
   refreshTokens: RefreshToken[];
+
+  @OneToOne(() => BookingPreferences, (preferences) => preferences.user)
+  bookingPreferences: BookingPreferences;
+
+  @OneToMany(() => Booking, (booking) => booking.user)
+  bookings: Booking[];
 }

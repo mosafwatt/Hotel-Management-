@@ -11,36 +11,61 @@ import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 export class FacilitiesController {
   constructor(private readonly facilityService: FacilityService) {}
 
-  @Post()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a new facility item' })
-  @ApiResponse({
-    status: 201,
-    description: 'Facility created successfully',
-    type: FacilityItemResponse,
-  })
-  @ApiResponse({ status: 400, description: 'Bad Request' })
-  @ApiHeader({
-    name: 'Accept-Language',
-    description: 'Language preference (en/ar)',
-    required: false,
-    example: 'en',
-  })
-  async create(
-    @Body() createFacilityDto: CreateFacilityDto,
-    @Headers('Accept-Language') lang: string = 'en',
-  ): Promise<FacilityItemResponse> {
-    const facility = await this.facilityService.create(createFacilityDto);
-    return new FacilityItemResponse(
-      facility.id,
-      lang === 'ar' ? facility.titleAr : facility.titleEn,
-      facility.options?.map(opt => ({
-        id: opt.id,
-        title: lang === 'ar' ? opt.titleAr : opt.titleEn,
-        values: opt.values,
-      }))
-    );
+@Post()
+@HttpCode(HttpStatus.CREATED)
+@ApiOperation({ summary: 'Create a new facility item' })
+@ApiResponse({
+  status: 201,
+  description: 'Facility created successfully',
+  type: FacilityItemResponse,
+})
+@ApiResponse({ status: 400, description: 'Bad Request' })
+@ApiHeader({
+  name: 'Accept-Language',
+  description: 'Language preference (en/ar)',
+  required: false,
+  example: 'en',
+})
+async create(
+  @Body() createFacilityDto: CreateFacilityDto,
+  @Headers('Accept-Language') lang: string = 'en',
+): Promise<FacilityItemResponse> {
+  const facility = await this.facilityService.create(createFacilityDto);
+
+  // Debug logging
+  console.log('Created facility from service:', {
+    id: facility.id,
+    options: facility.options,
+    optionsType: typeof facility.options,
+  });
+
+  // Ensure options are properly parsed
+  let options = facility.options || [];
+  if (typeof options === 'string') {
+    try {
+      options = JSON.parse(options);
+    } catch (e) {
+      console.error('Failed to parse options in create controller:', e);
+      options = [];
+    }
   }
+
+  if (Array.isArray(options) && options.length === 1 && Array.isArray(options[0])) {
+    options = options[0];
+  }
+
+  return new FacilityItemResponse(
+    facility.id,
+    lang === 'ar' ? facility.titleAr : facility.titleEn,
+    options.map(opt => ({
+      id: opt.id,
+      title: lang === 'ar' ? opt.titleAr : opt.titleEn,
+      values: opt.values,
+    })),
+    facility.category,
+    facility.serviceType
+  );
+}
 
   @Get()
   @ApiOperation({ summary: 'Get all facilities grouped by type' })
@@ -101,35 +126,48 @@ export class FacilitiesController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update a facility' })
-  @ApiHeader({
-    name: 'Accept-Language',
-    description: 'Language preference (en/ar)',
-    required: false,
-    example: 'en',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Facility updated successfully',
-    type: FacilityItemResponse,
-  })
-  @ApiResponse({ status: 404, description: 'Facility not found' })
-  async update(
-    @Param('id') id: string,
-    @Body() updateFacilityDto: UpdateFacilityDto,
-    @Headers('Accept-Language') lang: string = 'en',
-  ): Promise<FacilityItemResponse> {
-    const facility = await this.facilityService.update(id, updateFacilityDto);
-    return new FacilityItemResponse(
-      facility.id,
-      lang === 'ar' ? facility.titleAr : facility.titleEn,
-      facility.options?.map(opt => ({
-        id: opt.id,
-        title: lang === 'ar' ? opt.titleAr : opt.titleEn,
-        values: opt.values,
-      }))
-    );
+@ApiOperation({ summary: 'Update a facility' })
+@ApiHeader({
+  name: 'Accept-Language',
+  description: 'Language preference (en/ar)',
+  required: false,
+  example: 'en',
+})
+@ApiResponse({
+  status: 200,
+  description: 'Facility updated successfully',
+  type: FacilityItemResponse,
+})
+@ApiResponse({ status: 404, description: 'Facility not found' })
+async update(
+  @Param('id') id: string,
+  @Body() updateFacilityDto: UpdateFacilityDto,
+  @Headers('Accept-Language') lang: string = 'en',
+): Promise<FacilityItemResponse> {
+  const facility = await this.facilityService.update(id, updateFacilityDto);
+
+  // Ensure options are properly parsed
+  let options = facility.options || [];
+  if (typeof options === 'string') {
+    try {
+      options = JSON.parse(options);
+    } catch (e) {
+      options = [];
+    }
   }
+
+  return new FacilityItemResponse(
+    facility.id,
+    lang === 'ar' ? facility.titleAr : facility.titleEn,
+    options.map(opt => ({
+      id: opt.id,
+      title: lang === 'ar' ? opt.titleAr : opt.titleEn,
+      values: opt.values,
+    })),
+    facility.category,
+    facility.serviceType
+  );
+}
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
@@ -145,16 +183,4 @@ export class FacilitiesController {
     return new SuccessMessageResponse('Facility deleted successfully');
   }
 
-  @Post('initialize')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Initialize default facilities' })
-  @ApiResponse({
-    status: 200,
-    description: 'Default facilities initialized successfully',
-    type: SuccessMessageResponse,
-  })
-  async initializeDefaultFacilities(): Promise<SuccessMessageResponse> {
-    await this.facilityService.initializeDefaultFacilities();
-    return new SuccessMessageResponse('Default facilities initialized successfully');
-  }
 }

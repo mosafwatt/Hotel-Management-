@@ -1,6 +1,8 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, OneToMany, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm';
 import { Building } from './Building.entity';
 import { Facility } from './Facilities.entity';
+
+import { Booking } from './Booking.entity';
 
 @Entity('rooms')
 export class Rooms {
@@ -14,24 +16,24 @@ export class Rooms {
   nameAr: string;
 
   @Column({ name: 'building_type', type: 'varchar', length: 50 })
-  buildingType: string; 
+  buildingType: string;
 
   @Column({
     name: 'room_type',
     type: 'enum',
-    enum: ['single', 'double', 'twin'],
-    default: 'double'
+    enum: ['single', 'double', 'standard', 'deluxe', 'twin', 'suite', 'executive_suite', 'connecting_room'],
+    default: 'standard'
   })
-  roomType: 'single' | 'double' | 'twin'
+  roomType: 'single' | 'double' | 'standard' | 'deluxe' | 'twin' | 'suite' | 'executive_suite' | 'connecting_room';
 
   @Column({
     name: 'bed_type',
     type: 'enum',
-    enum: ['single', 'double', 'queen', 'king', 'twin'],
-    default: 'double'
+    enum: ['single_bed', 'twin_beds', 'queen_bed', 'king_bed', 'extra_bed', 'sofa_bed', 'bunk_bed'],
+    default: 'queen_bed'
   })
-  bedType: 'single' | 'double' | 'queen' | 'king' | 'twin';
-
+  bedType: 'single_bed' | 'twin_beds' | 'queen_bed' | 'king_bed' | 'extra_bed' | 'sofa_bed' | 'bunk_bed';
+  
   @Column({ name: 'max_guests', type: 'int' })
   maxGuests: number;
 
@@ -100,4 +102,7 @@ export class Rooms {
     }
   })
   facilities: Facility[];
+
+  @OneToMany(() => Booking, (booking) => booking.room)
+  bookings: Booking[];
 }

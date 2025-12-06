@@ -4,8 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Building } from '../models/Building.entity';
 import { Rooms } from '../models/Room.entity';
-import { CreateBuildingDto } from '../controllers/Buildings/requests/BuildingSearchDto';
-import { UpdateBuildingDto } from '../controllers/Buildings/requests/BuildingSearchDto';
+import { BuildingSearchDto, CreateBuildingDto, UpdateBuildingDto, BuildingType } from '../controllers/Buildings/requests/BuildingSearchDto';
 import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesProvider';
 import { Logger } from '../../lib/logger';
 
@@ -141,6 +140,77 @@ export class BuildingService {
       availableRooms,
       rooms,
     };
+  }
+
+    async searchByBuilding(buildingSearchDto: BuildingSearchDto): Promise<any> {
+      const { building, persons } = buildingSearchDto;
+
+      // Get building with stats using BuildingService
+      const buildingData = await this.buildingRepository.findOne({
+        where: { type: building, isActive: true },
+        relations: ['rooms']
+      });
+
+      if (!buildingData) {
+        throw new NotFoundException('Building not found');
+      }
+
+      // Filter rooms by number of persons if provided
+      let filteredRooms = buildingData.rooms || [];
+      if (persons) {
+        filteredRooms = filteredRooms.filter(room => room.maxGuests >= persons);
+      }
+
+      // Calculate average price for the building
+      const avgPriceSar = filteredRooms.length > 0
+        ? filteredRooms.reduce((sum, room) => sum + Number(room.priceSar), 0) / filteredRooms.length
+        : 0;
+      const avgPriceUsd = filteredRooms.length > 0
+        ? filteredRooms.reduce((sum, room) => sum + Number(room.priceUsd), 0) / filteredRooms.length
+        : 0;
+
+      return {
+        ...buildingData,
+        priceSar: Math.round(avgPriceSar),
+        priceUsd: Math.round(avgPriceUsd),
+        totalRooms: buildingData.rooms ? buildingData.rooms.length : 0,
+        availableRooms: persons ? filteredRooms.length : (buildingData.rooms ? buildingData.rooms.filter(room => room.isAvailable).length : 0),
+        rooms: filteredRooms,
+      };
+    }
+
+
+  async getBuildingAvailability(
+    building: BuildingType,
+    checkinDate?: string,
+    checkoutDate?: string
+  ): Promise<{
+    totalRooms: number;
+    availableRooms: number;
+    bookedRooms: number;
+  }> {
+    try {
+      const buildingData = await this.buildingRepository.findOne({
+        where: { type: building, isActive: true },
+        relations: ['rooms']
+      });
+
+      if (!buildingData || !buildingData.rooms || buildingData.rooms.length === 0) {
+        return { totalRooms: 0, availableRooms: 0, bookedRooms: 0 };
+      }
+
+      const totalRooms = buildingData.rooms.length;
+      const availableRooms = buildingData.rooms.filter(room => room.isAvailable).length;
+
+      return {
+        totalRooms,
+        availableRooms,
+        bookedRooms: totalRooms - availableRooms
+      };
+    } catch (error) {
+      this.logger.error('Error in getBuildingAvailability:', error);
+      return { totalRooms: 0, availableRooms: 0, bookedRooms: 0 };
+    }
   }
 
   async initializeDefaultBuildings(): Promise<void> {

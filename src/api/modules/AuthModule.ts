@@ -18,6 +18,6 @@ import { RedisProvider } from '../../providers/RedisProvider';
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy, WhatsAppProvider, RedisProvider],
-  exports: [AuthService],
+  exports: [AuthService, JwtModule, PassportModule],
 })
 export class AuthModule {}

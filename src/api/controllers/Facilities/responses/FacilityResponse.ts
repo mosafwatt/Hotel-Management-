@@ -1,42 +1,58 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-class OptionResponse {
-  @ApiProperty()
+export class FacilityOptionResponse {
+  @ApiProperty({ example: 'option-1' })
   id: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: 'Option 1' })
   title: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ example: 'option 1', required: false })
   values?: string;
-
-  constructor(id: string, title: string, values?: string) {
-    this.id = id;
-    this.title = title;
-    this.values = values;
-  }
 }
 
 export class FacilityItemResponse {
-  @ApiProperty()
+  @ApiProperty({ example: 'soap' })
   id: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: 'Soap' })
   title: string;
 
-  @ApiProperty({ type: [OptionResponse], required: false })
-  options?: OptionResponse[];
+  @ApiProperty({ type: [FacilityOptionResponse], required: false })
+  options?: FacilityOptionResponse[];
 
-  constructor(id: string, title: string, options?: OptionResponse[]) {
+  @ApiProperty({ example: 'Hygiene and Toiletries', required: false })
+  category?: string;
+
+  @ApiProperty({ example: 'quick', required: false })
+  serviceType?: string;
+
+  constructor(
+    id: string,
+    title: string,
+    options?: FacilityOptionResponse[],
+    category?: string,
+    serviceType?: string,
+  ) {
     this.id = id;
     this.title = title;
     this.options = options;
+    this.category = category;
+    this.serviceType = serviceType;
   }
 }
 
-export class FacilitiesResponse {
+export class AmenitiesGroupResponse {
   @ApiProperty({ type: [FacilityItemResponse] })
-  amenities: FacilityItemResponse[];
+  hygieneAndToiletries: FacilityItemResponse[];
+
+  @ApiProperty({ type: [FacilityItemResponse] })
+  foodAndBeverages: FacilityItemResponse[];
+}
+
+export class FacilitiesResponse {
+  @ApiProperty({ type: AmenitiesGroupResponse })
+  amenities: AmenitiesGroupResponse;
 
   @ApiProperty({ type: [FacilityItemResponse] })
   roomService: FacilityItemResponse[];
@@ -54,7 +70,7 @@ export class FacilitiesResponse {
   dropdownKidsList: FacilityItemResponse[];
 
   constructor(
-    amenities: FacilityItemResponse[],
+    amenities: AmenitiesGroupResponse,
     roomService: FacilityItemResponse[],
     luggageService: FacilityItemResponse[],
     dropdownMenList: FacilityItemResponse[],
@@ -68,4 +84,4 @@ export class FacilitiesResponse {
     this.dropdownWomenList = dropdownWomenList;
     this.dropdownKidsList = dropdownKidsList;
   }
-}   
+}

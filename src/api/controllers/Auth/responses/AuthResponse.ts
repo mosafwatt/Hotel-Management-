@@ -21,8 +21,6 @@ export class UserData {
   @ApiProperty({ example: 'john@example.com' })
   email: string;
 
-  @ApiProperty({ example: '2024-12-02T10:00:00.000Z' })
-  createdAt: Date;
 }
 
 export class AuthResponse {
@@ -46,7 +44,6 @@ export class AuthResponse {
     fullName: string,
     mobileNumber: string,
     email: string,
-    createdAt: Date
   ) {
     this.success = true;
     this.message = message;
@@ -59,7 +56,6 @@ export class AuthResponse {
       fullName,
       mobileNumber,
       email,
-      createdAt,
     };
   }
 }

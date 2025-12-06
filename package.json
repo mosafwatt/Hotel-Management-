@@ -20,7 +20,7 @@
         "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
         "typeorm": "node -r ts-node/register -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
         "migration:generate": "npm run typeorm -- migration:generate -n",
-        "migration:run": "node ./dist/node_modules/typeorm/cli.js migration:run -d dist/data-source.js",
+     "migration:run": "npm run typeorm -- migration:run -d ./src/data-source.ts",
         "migration:revert": "npm run typeorm -- migration:revert -d ./src/data-source.ts"
     },
     "dependencies": {

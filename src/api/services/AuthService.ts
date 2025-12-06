@@ -68,7 +68,10 @@ export class AuthService {
     // Generate OTP
     const otpCode = generateOTP(6);
     const otpExpiry = new Date(Date.now() + env.otp.expiryMinutes * 60 * 1000);
-
+console.log('===================');
+console.log(`OTP for ${mobileNumber}: ${otpCode}`);
+console.log(`Expires at: ${otpExpiry.toISOString()}`);
+console.log('===================');
     // Store in Redis
     try {
       await this.redisProvider.storeTempUser(mobileNumber, {
@@ -88,6 +91,7 @@ export class AuthService {
     try {
       await this.whatsAppProvider.sendOTP(mobileNumber, otpCode);
       this.logger.info(`OTP sent successfully to: ${mobileNumber}`);
+
     } catch (error) {
       // Clean up Redis if OTP sending fails
       await this.redisProvider.removeTempUser(mobileNumber);
@@ -113,7 +117,6 @@ export class AuthService {
       fullName: string;
       mobileNumber: string;
       email: string;
-      createdAt: Date;
     }
   }> {
     const { mobileNumber, otp } = verifyDto;
@@ -173,7 +176,7 @@ export class AuthService {
         fullName: user.fullName,
         mobileNumber: user.mobileNumber,
         email: user.email,
-        createdAt: user.createdAt,
+
       }
     };
   }
@@ -186,7 +189,6 @@ export class AuthService {
       fullName: string;
       mobileNumber: string;
       email: string;
-      createdAt: Date;
     }
   }> {
     const { mobileNumber, password } = loginDto;
@@ -215,7 +217,7 @@ export class AuthService {
         fullName: user.fullName,
         mobileNumber: user.mobileNumber,
         email: user.email,
-        createdAt: user.createdAt,
+
       }
     };
   }
@@ -302,7 +304,6 @@ export class AuthService {
       fullName: string;
       mobileNumber: string;
       email: string;
-      createdAt: Date;
     }
   }> {
     try {
@@ -342,7 +343,6 @@ export class AuthService {
             fullName: user.fullName,
             mobileNumber: user.mobileNumber,
             email: user.email,
-            createdAt: user.createdAt,
           }
         } : {})
       };
