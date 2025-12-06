@@ -18,8 +18,6 @@ import { CryptoUtils } from '../../utils/CryptoUtils';
 import { Logger } from '../../lib/logger';
 import { BasicProfileResponse } from '../controllers/Profile/responses/BasicProfileResponse';
 import { CompleteCustomerProfileResponse } from '../controllers/Profile/responses/CompleteCustomerProfileResponse';
-import { MonthlyPaymentUpdateDto, UpdateStaySummaryDto } from '../controllers/Profile/requests/StaySummary.dto';
-import { StaySummaryResponse } from '../controllers/Profile/responses/StaySummary.response';
 import { UpdatePaymentInformationDto } from '../controllers/Profile/requests/PaymentInformation.dto';
 import { PaymentInformationResponse } from '../controllers/Profile/responses/PaymentInformation.response';
 import { UpdateReservationPreferencesDto } from '../controllers/Profile/requests/ReservationPreferences.dto';
