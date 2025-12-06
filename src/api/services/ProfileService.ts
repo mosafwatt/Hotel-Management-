@@ -25,7 +25,7 @@ import { PaymentInformationResponse } from '../controllers/Profile/responses/Pay
 import { UpdateReservationPreferencesDto } from '../controllers/Profile/requests/ReservationPreferences.dto';
 import { ReservationPreferencesResponse } from '../controllers/Profile/responses/ReservationPreferences.response';
 import { UpdatePersonalDetailsDto } from '../controllers/Profile/requests/PersonalDetails.dto';
-import { PersonalDetailsResponse } from '../controllers/Profile/responses/personaldetails.response';
+import { PersonalDetailsResponse } from '../controllers/Profile/responses/PersonalDetails.response';
 
 @Injectable()
 export class ProfileService {
