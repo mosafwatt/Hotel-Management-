@@ -12,8 +12,8 @@ export class UpdatePersonalDetailsDto {
   @ApiProperty({
     required: false,
     example: 'male',
-    enum: ['male', 'female', 'other', ''],
-    description: 'Gender can be male, female, other, or empty string'
+    enum: ['male', 'female'],
+    description: 'Gender can be male or female'
   })
   @IsOptional()
   @IsString()
