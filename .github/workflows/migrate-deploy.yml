@@ -25,32 +25,31 @@ jobs:
           echo "${{ secrets.KUBECONFIG_FILE }}" > ~/.kube/config
           chmod 600 ~/.kube/config
 
-          #- name: Run database migration job
-        #run: |
-          #IMAGE_TAG=$(echo ${{ github.event.workflow_run.head_sha }} | cut -c1-7)
-          # IMAGE=registry.digitalocean.com/swipebay-registry/backend-booking-website:$IMAGE_TAG
-          #NAMESPACE=backend
+     # - name: Run database migration job
+      #  run: |
+       #   IMAGE_TAG=$(echo ${{ github.event.workflow_run.head_sha }} | cut -c1-7)
+        #  IMAGE=registry.digitalocean.com/swipebay-registry/backend-booking-website:$IMAGE_TAG
+         # NAMESPACE=backend
 
           #kubectl -n $NAMESPACE delete job backend-migration --ignore-not-found=true
 
           #kubectl -n $NAMESPACE apply -f - <<EOF
           #apiVersion: batch/v1
-            #kind: Job
-            #metadata:
-            #name: backend-migration
-              #spec:
-            #ttlSecondsAfterFinished: 120
-              #template:
-              #spec:
-                #restartPolicy: Never
-                  #containers:
-                  #- name: migration
-                    #image: $IMAGE
-                      #command: ["node", "node_modules/typeorm/cli.js", "migration:run", "-d", "dist/data-source.js"]
-                      #envFrom:
-                      #- secretRef:
-                        #name: backend-booking-secrets
-                            #EOF
+          #kind: Job
+          #metadata:
+          #  name: backend-migration
+          #spec:
+          #  ttlSecondsAfterFinished: 120
+          #  template:
+          #    spec:
+          #     restartPolicy: Never
+          #       - name: migration
+          #          image: $IMAGE
+          #          command: ["node", "node_modules/typeorm/cli.js", "migration:run", "-d", "dist/data-source.js"]
+          #          envFrom:
+          #            - secretRef:
+          #                name: backend-booking-secrets
+          #EOF
 
           #kubectl -n $NAMESPACE wait --for=condition=complete job/backend-migration --timeout=200s
 
@@ -76,4 +75,3 @@ jobs:
           curl -X POST -H 'Content-type: application/json' \
           --data "{\"text\":\"❌ Backend deploy failed.\"}" \
           ${{ secrets.SLACK_WEBHOOK_URL }}
-
