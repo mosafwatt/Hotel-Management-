@@ -15,4 +15,7 @@ export class BasicProfileResponse {
     nullable: true
   })
   image_url: string;
+
+  @ApiProperty({ example: 'active', enum: ['active', 'inactive'] })
+  profile_status: 'active' | 'inactive';
 }

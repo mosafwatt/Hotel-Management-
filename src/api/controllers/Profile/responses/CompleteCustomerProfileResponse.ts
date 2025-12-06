@@ -1,96 +1,171 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-export class PersonalDetailsDto {
-  @ApiProperty({ example: '76031847' })
+class PersonalDetails {
+  @ApiProperty({ example: 'GST703197' })
   guest_id: string;
 
   @ApiProperty({ example: 'Mohamed Ali' })
   full_name: string;
 
-  @ApiProperty({ example: 'male' })
+  @ApiProperty({
+    example: 'male',
+    enum: ['male', 'female'],
+    nullable: true
+  })
   gender: string;
 
-  @ApiProperty({ example: '1994-12-31' })
+  @ApiProperty({
+    example: '1994-03-12',
+    nullable: true
+  })
   date_of_birth: string;
 
-  @ApiProperty({ example: 'Egyptian' })
+  @ApiProperty({
+    example: 'Egyptian',
+    nullable: true
+  })
   nationality: string;
 
-  @ApiProperty({ example: '4356786' })
+  @ApiProperty({
+    example: '4356786',
+    nullable: true
+  })
   passport_number: string;
 
-  @ApiProperty({ example: '+20123435465' })
+  @ApiProperty({ example: '+201230455465' })
   contact_number: string;
 
-  @ApiProperty({ example: 'Ahmedhamdy@gmail.com' })
+  @ApiProperty({ example: 'ahmedhamdy@gmail.com' })
   email_address: string;
 
-  @ApiProperty({ example: 'https://cdn.example.com/u1.png' })
+  @ApiProperty({
+    example: 'https://cdn.example.com/u1.png',
+    nullable: true
+  })
   profile_image: string;
 }
 
-export class SystemMetadataDto {
-  @ApiProperty({ example: '2024-02-04' })
+class SystemMetadata {
+  @ApiProperty({ example: '2024-04-02' })
   created_at: string;
 
-  @ApiProperty({ example: '2024-02-04' })
+  @ApiProperty({ example: '2024-04-02' })
   updated_at: string;
 
-  @ApiProperty({ example: 'active' })
+  @ApiProperty({
+    example: 'active',
+    enum: ['active', 'inactive']
+  })
   profile_status: string;
 }
 
-export class NumberOfGuestsDto {
-  @ApiProperty({ example: 2 })
-  adults: number;
+class ReservationPreferences {
+  @ApiProperty({
+    example: 'Double',
+    nullable: true
+  })
+  room_type_preference: string;
 
-  @ApiProperty({ example: 0 })
-  children: number;
+  @ApiProperty({
+    example: 'Twin',
+    nullable: true
+  })
+  bed_type_preference: string;
+
+  @ApiProperty({
+    example: 4,
+    nullable: true
+  })
+  preferred_floor_level: number;
+
+  @ApiProperty({
+    example: '0 ground',
+    nullable: true
+  })
+  accessibility_needs: string;
+
+  @ApiProperty({
+    example: false
+  })
+  smoking: boolean;
 }
 
-export class StayInformationDto {
-  @ApiProperty({ example: '2024-04-12' })
+class StayInformation {
+  @ApiProperty({
+    example: '2024-04-12'
+  })
   check_in_date: string;
 
-  @ApiProperty({ example: '2024-04-16' })
+  @ApiProperty({
+    example: '2024-04-16'
+  })
   check_out_date: string;
 
-  @ApiProperty({ example: 3 })
+  @ApiProperty({
+    example: 3
+  })
   number_of_nights: number;
 
-  @ApiProperty({ type: NumberOfGuestsDto })
-  number_of_guests: NumberOfGuestsDto;
+  @ApiProperty({
+    example: { adults: 2, children: 0 }
+  })
+  number_of_guests: {
+    adults: number;
+    children: number;
+  };
 }
 
-export class AdditionalNotesDto {
-  @ApiProperty({ example: 'Late Checkout' })
+class AdditionalNotes {
+  @ApiProperty({
+    example: 'Late Checkout',
+    nullable: true
+  })
   special_requests: string;
 
-  @ApiProperty({ example: '' })
+  @ApiProperty({
+    example: 'Gold VIP',
+    nullable: true
+  })
   vip_status: string;
 
-  @ApiProperty({ example: '54367' })
+  @ApiProperty({
+    example: '54367',
+    nullable: true
+  })
   loyalty_program_id: string;
 }
 
-export class PaymentInformationDto {
-  @ApiProperty({ example: 'CreditCard' })
+class PaymentInformation {
+  @ApiProperty({
+    example: 'Credit Card'
+  })
   payment_method: string;
 
-  @ApiProperty({ example: '56743' })
+  @ApiProperty({
+    example: '123 Main St, Cairo, Egypt',
+    nullable: true
+  })
   billing_address: string;
 
-  @ApiProperty({ example: 'Mohamed Ali' })
+  @ApiProperty({
+    example: 'Mohamed Ali',
+    nullable: true
+  })
   card_holder_name: string;
 
-  @ApiProperty({ example: '4321' })
+  @ApiProperty({
+    example: '324',
+    nullable: true
+  })
   card_last_4_digits: string;
 
-  @ApiProperty({ example: false })
+  @ApiProperty({
+    example: true
+  })
   deposit_required: boolean;
 }
 
-export class StaySummaryDto {
+class StaySummary {
   @ApiProperty({ example: '3 Months' })
   stay_plan: string;
 
@@ -100,97 +175,89 @@ export class StaySummaryDto {
   @ApiProperty({ example: '2025-03-31' })
   end_date: string;
 
-  @ApiProperty({ example: '36000 SAR' })
+  @ApiProperty({ example: '16,000 SAR' })
   total_rent: string;
 
-  @ApiProperty({ example: '12000 SAR' })
+  @ApiProperty({ example: '12,000 SAR' })
   monthly_rent: string;
 
-  @ApiProperty({ example: 'Active' })
+  @ApiProperty({
+    example: 'Active',
+    enum: ['Active', 'Inactive']
+  })
   status: string;
 }
 
-export class MonthlyPaymentStatusDto {
+class MonthlyPaymentStatusItem {
   @ApiProperty({ example: 'January' })
   month: string;
 
-  @ApiProperty({ example: '12000 SAR' })
+  @ApiProperty({ example: '12,000 SAR' })
   rent_amount: string;
 
   @ApiProperty({ example: '1 Jan' })
   date: string;
 
-  @ApiProperty({ example: '2025-01-05' })
+  @ApiProperty({ example: '2025-01-01' })
   payment_date: string;
 
-  @ApiProperty({ example: 'Paid' })
+  @ApiProperty({
+    example: 'Paid',
+    enum: ['Paid', 'Unpaid']
+  })
   status: string;
 }
 
-export class ServicesUsedDto {
+class ServiceUsed {
   @ApiProperty({ example: 'Room Cleaning' })
   service: string;
 
-  @ApiProperty({ example: '12000 SAR' })
+  @ApiProperty({ example: '12,000 SAR' })
   rent_amount: string;
 
-  @ApiProperty({ example: '2025-08-15' })
+  @ApiProperty({ example: '2025-01-15' })
   date: string;
 
-  @ApiProperty({ example: '2025-08-15' })
+  @ApiProperty({ example: '2025-01-15' })
   payment_date: string;
 
-  @ApiProperty({ example: 'Paid' })
+  @ApiProperty({
+    example: 'Paid',
+    enum: ['Paid', 'Unpaid']
+  })
   status: string;
 }
 
-export class PaymentHistoryDto {
-  @ApiProperty({ type: StaySummaryDto })
-  stay_summary: StaySummaryDto;
+class PaymentHistory {
+  @ApiProperty()
+  stay_summary: StaySummary;
 
-  @ApiProperty({ type: [MonthlyPaymentStatusDto] })
-  monthly_payment_status: MonthlyPaymentStatusDto[];
+  @ApiProperty({ type: [MonthlyPaymentStatusItem] })
+  monthly_payment_status: MonthlyPaymentStatusItem[];
 
-  @ApiProperty({ type: [ServicesUsedDto] })
-  services_used: ServicesUsedDto[];
-}
-
-export class ReservationPreferencesDto {
-  @ApiProperty({ example: 'Double' })
-  room_type_preference: string;
-
-  @ApiProperty({ example: 'Twin' })
-  bed_type_preference: string;
-
-  @ApiProperty({ example: 4 })
-  preferred_floor_level: number;
-
-  @ApiProperty({ example: '' })
-  accessibility_needs: string;
-
-  @ApiProperty({ example: false })
-  smoking: boolean;
+  @ApiProperty({ type: [ServiceUsed] })
+  services_used: ServiceUsed[];
 }
 
 export class CompleteCustomerProfileResponse {
-  @ApiProperty({ type: PersonalDetailsDto })
-  personal_details: PersonalDetailsDto;
+  @ApiProperty()
+  personal_details: PersonalDetails;
 
-  @ApiProperty({ type: SystemMetadataDto })
-  system_metadata: SystemMetadataDto;
+  @ApiProperty()
+  system_metadata: SystemMetadata;
 
-  @ApiProperty({ type: ReservationPreferencesDto })
-  reservation_preferences: ReservationPreferencesDto;
+  @ApiProperty()
+  reservation_preferences: ReservationPreferences;
 
-  @ApiProperty({ type: StayInformationDto })
-  stay_information: StayInformationDto;
+  @ApiProperty()
+  stay_information: StayInformation;
 
-  @ApiProperty({ type: AdditionalNotesDto })
-  additional_notes: AdditionalNotesDto;
+  @ApiProperty()
+  additional_notes: AdditionalNotes;
 
-  @ApiProperty({ type: PaymentInformationDto })
-  payment_information: PaymentInformationDto;
+  @ApiProperty()
+  payment_information: PaymentInformation;
 
-  @ApiProperty({ type: PaymentHistoryDto })
-  payment_history: PaymentHistoryDto;
+  @ApiProperty()
+  payment_history: PaymentHistory;
 }

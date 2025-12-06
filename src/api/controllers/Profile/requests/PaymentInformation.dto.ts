@@ -42,7 +42,7 @@ export class UpdatePaymentInformationDto {
   @IsBoolean()
   deposit_required?: boolean;
 
-  @ApiProperty({ required: false, example: 1000 })
+  @ApiProperty({ required: false, example: 1000, description: 'Optional' })
   @IsOptional()
   @IsNumber()
   amount?: number;

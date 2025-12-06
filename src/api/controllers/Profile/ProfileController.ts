@@ -1,16 +1,15 @@
-import { Controller, Get, Put, Body, UseGuards, Request, Param, Post, Delete, UseInterceptors, UploadedFile, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator, HttpCode} from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes, ApiBody, ApiResponse} from '@nestjs/swagger';
+import { Controller, Get, Put, Body, UseGuards, Request, Param, Delete, UseInterceptors, UploadedFile, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator, HttpCode } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes, ApiBody, ApiResponse } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ProfileService } from '../../services/ProfileService';
 import { JwtAuthGuard } from '../../middlewares/AuthGuard';
-import { UpdateProfileDto } from './requests/UpdateProfileDto';
-import { UpdateProfileImageDto } from './requests/UpdateProfileImageDto';
 import { UpdatePersonalDetailsDto } from './requests/PersonalDetails.dto';
-import { PersonalDetailsResponse } from './responses/PersonalDetails.response';
 import { UpdatePaymentInformationDto } from './requests/PaymentInformation.dto';
+import { UpdateReservationPreferencesDto } from './requests/ReservationPreferences.dto';
+import { PersonalDetailsResponse } from './responses/PersonalDetails.response';
+import { PaymentHistoryResponse } from './responses/PaymentHistory.response';
 import { PaymentInformationResponse } from './responses/PaymentInformation.response';
 import { ReservationPreferencesResponse } from './responses/ReservationPreferences.response';
-import { UpdateReservationPreferencesDto } from './requests/ReservationPreferences.dto';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 import { CompleteCustomerProfileResponse } from './responses/CompleteCustomerProfileResponse';
 import { BasicProfileResponse } from './responses/BasicProfileResponse';
@@ -23,10 +22,9 @@ export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get basic user profile information (name, phone, image)' })
+  @ApiOperation({ summary: 'Get basic user profile information' })
   async getBasicProfile(@Request() req): Promise<BasicProfileResponse> {
-    const userId = req.user.id;
-    return this.profileService.getBasicProfile(userId);
+    return this.profileService.getBasicProfile(req.user.id);
   }
 
   @Put('image')
@@ -58,15 +56,13 @@ export class ProfileController {
     )
     file: Express.Multer.File,
   ): Promise<SuccessMessageResponse> {
-    const userId = req.user.id;
-    return this.profileService.uploadProfileImageFile(userId, file);
+    return this.profileService.uploadProfileImage(req.user.id, file);
   }
 
   @Get('me')
   @ApiOperation({ summary: 'Get complete customer profile with all details' })
   async getCompleteCustomerProfile(@Request() req): Promise<CompleteCustomerProfileResponse> {
-    const userId = req.user.id;
-    return this.profileService.getCompleteCustomerProfile(userId);
+    return this.profileService.getCompleteCustomerProfile(req.user.id);
   }
 
   @Put('personal-details')
@@ -80,8 +76,7 @@ export class ProfileController {
     @Request() req,
     @Body() updateDto: UpdatePersonalDetailsDto
   ): Promise<PersonalDetailsResponse> {
-    const userId = req.user.id;
-    return this.profileService.updatePersonalDetails(userId, updateDto);
+    return this.profileService.updatePersonalDetails(req.user.id, updateDto);
   }
 
   @Put('reservation-preferences')
@@ -97,8 +92,7 @@ export class ProfileController {
     @Request() req,
     @Body() updateDto: UpdateReservationPreferencesDto
   ): Promise<ReservationPreferencesResponse> {
-    const userId = req.user.id;
-    return this.profileService.updateReservationPreferences(userId, updateDto);
+    return this.profileService.updateReservationPreferences(req.user.id, updateDto);
   }
 
   @Put('payment-information')
@@ -112,108 +106,14 @@ export class ProfileController {
     @Request() req,
     @Body() updateDto: UpdatePaymentInformationDto
   ): Promise<PaymentInformationResponse> {
-    const userId = req.user.id;
-    return this.profileService.updatePaymentInformation(userId, updateDto);
+    return this.profileService.updatePaymentInformation(req.user.id, updateDto);
   }
-
-  // @Put('stay-summary')
-  // @ApiOperation({ summary: 'Update stay summary' })
-  // @ApiResponse({
-  //   status: 200,
-  //   description: 'Stay summary updated successfully',
-  //   type: StaySummaryResponse
-  // })
-  // async updateStaySummary(
-  //   @Request() req,
-  //   @Body() updateDto: UpdateStaySummaryDto
-  // ): Promise<StaySummaryResponse> {
-  //   const userId = req.user.id;
-  //   return this.profileService.updateStaySummary(userId, updateDto);
-  // }
-
-
-  // @Get('me')
-  // @ApiOperation({ summary: 'Get complete user profile information' })
-  // async getProfile(@Request() req): Promise<ProfileResponse> {
-  //   const userId = req.user.id;
-  //   return this.profileService.getProfile(userId);
-  // }
-
-//   @Get('verification-status')
-//   @ApiOperation({ summary: 'Check if user account is verified' })
-//   async checkVerificationStatus(@Request() req): Promise<{ isVerified: boolean }> {
-//     const userId = req.user.id;
-//     return this.profileService.checkUserVerification(userId);
-//   }
-
-//   @Get('statistics')
-//   @ApiOperation({ summary: 'Get user profile statistics' })
-//   async getProfileStatistics(@Request() req): Promise<{
-//     totalBookings: number;
-//     totalSpent: number;
-//     averageStayDuration: number;
-//     favoriteRoomType: string;
-//     upcomingBookings: number;
-//   }> {
-//     const userId = req.user.id;
-//     return this.profileService.getProfileStatistics(userId);
-//   }
-
-//   @Post('update-token')
-//   @ApiOperation({ summary: 'Generate token for profile update (for external updates)' })
-//   async generateUpdateToken(@Request() req): Promise<{ token: string }> {
-//     const userId = req.user.id;
-//     return this.profileService.generateProfileUpdateToken(userId);
-//   }
-
-//   @Post('update-with-token')
-//   @ApiOperation({ summary: 'Update profile using token (for external updates)' })
-//   async updateProfileWithToken(
-//     @Body() body: { token: string; updateData: UpdateProfileDto }
-//   ): Promise<ProfileResponse> {
-//     return this.profileService.updateProfileWithToken(body.token, body.updateData);
-//   }
-
-  // @Put('update')
-  // @ApiOperation({ summary: 'Update profile information' })
-  // async updateProfile(
-  //   @Request() req,
-  //   @Body() updateProfileDto: UpdateProfileDto
-  // ): Promise<ProfileResponse> {
-  //   const userId = req.user.id;
-  //   return this.profileService.updateProfile(userId, updateProfileDto);
-  // }
 
   @Delete('image')
   @ApiOperation({ summary: 'Delete profile image' })
   async deleteProfileImage(@Request() req): Promise<SuccessMessageResponse> {
-    const userId = req.user.id;
-    return this.profileService.deleteProfileImage(userId);
+    return this.profileService.deleteProfileImage(req.user.id);
   }
-
-  // @Put('preferences')
-  // @ApiOperation({ summary: 'Update booking preferences' })
-  // async updateBookingPreferences(
-  //   @Request() req,
-  //   @Body() preferencesDto: BookingPreferencesDto
-  // ): Promise<SuccessMessageResponse> {
-  //   const userId = req.user.id;
-  //   return this.profileService.updateBookingPreferences(userId, preferencesDto);
-  // }
-
-  // @Get('bookings')
-  // @ApiOperation({ summary: 'Get booking history' })
-  // async getBookingHistory(@Request() req): Promise<BookingHistoryResponse> {
-  //   const userId = req.user.id;
-  //   return this.profileService.getBookingHistory(userId);
-  // }
-
-  // @Get('payments')
-  // @ApiOperation({ summary: 'Get payment history' })
-  // async getPaymentHistory(@Request() req): Promise<PaymentHistoryResponse> {
-  //   const userId = req.user.id;
-  //   return this.profileService.getPaymentHistory(userId);
-  // }
 
   @Get('image/:userId')
   @ApiOperation({ summary: 'Get user profile image by user ID' })
@@ -221,14 +121,21 @@ export class ProfileController {
     return this.profileService.getUserProfileImage(userId);
   }
 
-  // @Get('public/:userId')
-  // @ApiOperation({ summary: 'Get public profile information' })
-  // async getPublicProfile(@Param('userId') userId: string): Promise<{
-  //   id: string;
-  //   fullName: string;
-  //   profileImage: string;
-  //   isVerified: boolean;
-  // }> {
-  //   return this.profileService.getPublicProfile(userId);
-  // }
+ @Get('payment-history')
+  @ApiOperation({
+    summary: 'Get payment history with stay plan (no calculations for now)'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Payment history retrieved successfully',
+    type: PaymentHistoryResponse
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'User not found'
+  })
+  async getPaymentHistory(@Request() req): Promise<PaymentHistoryResponse> {
+    const userId = req.user.id;
+    return this.profileService.getPaymentHistory(userId);
+  }
 }

@@ -42,6 +42,7 @@ import { env } from './env';
       provide: APP_FILTER,
       useClass: ErrorHandlerMiddleware,
     },
+    
   ],
 })
 export class AppModule implements NestModule {

@@ -9,6 +9,10 @@ import { Payment } from '../models/Payment.entity';
 import { ServiceUsage } from '../models/ServiceUsage.entity';
 import { Rooms } from '../models/Room.entity';
 import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesProvider';
+import { ProfileFormatter } from '../controllers/Profile/utils/ProfileFormatter';
+import { ProfileValidationService } from '../controllers/Profile/validators/ProfileValidationService';
+import { ProfileDataProvider } from '../controllers/Profile/providers/ProfileDataProvider';
+import { ProfileMapper } from '../controllers/Profile/mappers/ProfileMapper';
 
 @Module({
   imports: [
@@ -22,7 +26,13 @@ import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesPr
     ]),
   ],
   controllers: [ProfileController],
-  providers: [ProfileService, DigitalOceanSpacesProvider],
+  providers: [ProfileService,
+    DigitalOceanSpacesProvider,
+    ProfileService,
+    ProfileMapper,
+    ProfileDataProvider,
+    ProfileValidationService,
+    ProfileFormatter,],
   exports: [ProfileService],
 })
 export class ProfileModule {}
