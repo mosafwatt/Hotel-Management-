@@ -5,7 +5,7 @@ import { JwtAuthGuard } from '../../middlewares/AuthGuard';
 import { UpdateProfileDto } from './requests/UpdateProfileDto';
 import { UpdateProfileImageDto } from './requests/UpdateProfileImageDto';
 import { UpdatePersonalDetailsDto } from './requests/PersonalDetails.dto';
-import { PersonalDetailsResponse } from './responses/personaldetails.response';
+import { PersonalDetailsResponse } from './responses/PersonalDetails.response';
 import { UpdatePaymentInformationDto } from './requests/PaymentInformation.dto';
 import { PaymentInformationResponse } from './responses/PaymentInformation.response';
 import { ReservationPreferencesResponse } from './responses/ReservationPreferences.response';
