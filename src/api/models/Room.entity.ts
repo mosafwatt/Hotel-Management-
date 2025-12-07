@@ -1,8 +1,8 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm';
 import { Building } from './Building.entity';
 import { Facility } from './Facilities.entity';
-
 import { Booking } from './Booking.entity';
+import { Cart } from './Cart.entity';
 
 @Entity('rooms')
 export class Rooms {
@@ -33,7 +33,7 @@ export class Rooms {
     default: 'queen_bed'
   })
   bedType: 'single_bed' | 'twin_beds' | 'queen_bed' | 'king_bed' | 'extra_bed' | 'sofa_bed' | 'bunk_bed';
-  
+
   @Column({ name: 'max_guests', type: 'int' })
   maxGuests: number;
 
@@ -105,4 +105,7 @@ export class Rooms {
 
   @OneToMany(() => Booking, (booking) => booking.room)
   bookings: Booking[];
+
+  @OneToMany(() => Cart, (cart) => cart.room)
+  cartItems: Cart[];
 }

@@ -1,6 +1,7 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm';
 import { User } from './User.entity';
 import { Rooms } from './Room.entity';
+import { Package } from './Package.entity';
 
 @Entity('bookings')
 export class Booking {
@@ -9,6 +10,9 @@ export class Booking {
 
   @Column({ name: 'user_id', type: 'uuid' })
   userId: string;
+
+  @Column({ name: 'booking_reference', type: 'varchar', length: 50, unique: true })
+  bookingReference: string;
 
   @Column({ name: 'room_id', type: 'uuid' })
   roomId: string;
@@ -26,7 +30,7 @@ export class Booking {
   numberOfChildren: number;
 
   @Column({ name: 'stay_plan', type: 'varchar', length: 50 })
-  stayPlan: string; // e.g., "3 Months"
+  stayPlan: string;
 
   @Column({ name: 'monthly_rent', type: 'decimal', precision: 10, scale: 2 })
   monthlyRent: number;
@@ -37,10 +41,16 @@ export class Booking {
   @Column({
     name: 'status',
     type: 'enum',
-    enum: ['pending', 'confirmed', 'cancelled', 'completed'],
+    enum: ['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled'],
     default: 'pending',
   })
-  status: 'pending' | 'confirmed' | 'cancelled' | 'completed';
+  status: 'pending' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled';
+
+  @Column({ name: 'currency', type: 'varchar', length: 10, default: 'SAR' })
+  currency: string;
+
+  @Column({ name: 'special_requests', type: 'text', nullable: true })
+  specialRequests: string;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
@@ -55,4 +65,18 @@ export class Booking {
   @ManyToOne(() => Rooms, (room) => room.bookings)
   @JoinColumn({ name: 'room_id' })
   room: Rooms;
+
+  @ManyToMany(() => Package)
+  @JoinTable({
+    name: 'booking_packages',
+    joinColumn: {
+      name: 'booking_id',
+      referencedColumnName: 'id'
+    },
+    inverseJoinColumn: {
+      name: 'package_id',
+      referencedColumnName: 'id'
+    }
+  })
+  packages: Package[];
 }

@@ -11,6 +11,7 @@ import { Payment } from './api/models/Payment.entity'
 import { Package } from './api/models/Package.entity';
 import { env } from './env';
 import * as dotenv from 'dotenv';
+import { Cart } from './api/models/Cart.entity';
 
 dotenv.config();
 
@@ -25,7 +26,17 @@ export const AppDataSource = new DataSource({
   database: env.db.database,
   synchronize: env.db.synchronize,
   logging: env.db.logging,
-  entities: [User, RefreshToken, Rooms, Package, Building, Facility, Payment, ServiceUsage, BookingPreferences, Booking, ],
+  entities: [User, RefreshToken,
+    Rooms,
+    Package,
+    Building,
+    Facility,
+    Payment,
+    ServiceUsage,
+    BookingPreferences,
+    Booking,
+    Cart,
+   ],
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
 

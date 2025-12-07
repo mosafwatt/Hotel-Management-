@@ -6,9 +6,9 @@ import { AuthModule } from './api/modules/AuthModule';
 import { RoomsModule } from './api/modules/RoomsModule';
 import { PackagesModule } from './api/modules/PackageModule';
 import { FacilitiesModule } from './api/modules/FacilityModule';
-//import { BookingsModule } from './api/modules/BookingsModule';
+import { BookingsModule } from './api/modules/BookingsModule';
 import { ProfileModule } from './api/modules/ProfileModule';
-import { SearchModule } from './api/modules/SearchModule';
+import { CartModule } from './api/modules/CartModule';
 import { BuildingsModule } from './api/modules/BuildingsModule';
 import { AppDataSource } from './data-source';
 import { LogMiddleware } from './api/middlewares/LogMiddleware';
@@ -33,16 +33,16 @@ import { env } from './env';
     PackagesModule,
     BuildingsModule,
     FacilitiesModule,
-    //BookingsModule,
+    BookingsModule,
     ProfileModule,
-    SearchModule,
+    CartModule,
   ],
   providers: [
     {
       provide: APP_FILTER,
       useClass: ErrorHandlerMiddleware,
     },
-    
+
   ],
 })
 export class AppModule implements NestModule {

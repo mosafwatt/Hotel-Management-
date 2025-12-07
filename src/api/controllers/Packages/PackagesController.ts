@@ -142,6 +142,55 @@ async getAllPackages(
   });
 }
 
+ @Get('packages')
+  @ApiOperation({ summary: 'Search packages by name' })
+  @ApiHeader({
+    name: 'Accept-Language',
+    description: 'Language preference (en/ar)',
+    required: false,
+    example: 'en',
+  })
+  @ApiHeader({
+    name: 'Currency',
+    description: 'Currency preference (SAR/USD)',
+    required: false,
+    example: 'SAR',
+  })
+  @ApiQuery({ name: 'name', type: String, required: true })
+  @ApiResponse({
+    status: 200,
+    description: 'Packages retrieved successfully',
+    type: [PackageResponse],
+  })
+  async searchPackagesByName(
+    @Query('name') name: string,
+    @Headers('Accept-Language') lang: string = 'en',
+    @Headers('Currency') currencyHeader: string = 'SAR',
+  ): Promise<PackageResponse[]> {
+    const packages = await this.packageService.searchByName(name, lang);
+    return packages.map(pkg => {
+      const isUSD = currencyHeader === 'USD';
+      const currency = isUSD
+        ? (lang === 'ar' ? pkg.currencyUSDAr : pkg.currencyUSDEn)
+        : (lang === 'ar' ? pkg.currencySarAr : pkg.currencySarEn);
+      const price = isUSD ? pkg.priceUsd : pkg.priceSar;
+      const description = lang === 'ar' ? pkg.descriptionAr : pkg.descriptionEn;
+      const offerKind = lang === 'ar' ? pkg.offerKindAr : pkg.offerKindEn;
+      const packagesText = lang === 'ar' ? pkg.packagesAr : pkg.packagesEn;
+
+      return new PackageResponse(
+        pkg.id,
+        description,
+        price,
+        currency,
+        pkg.image,
+        pkg.badge,
+        offerKind,
+        packagesText,
+      );
+    });
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a package by ID' })
   @ApiHeader({

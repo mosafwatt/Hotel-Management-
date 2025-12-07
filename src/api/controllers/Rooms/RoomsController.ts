@@ -174,6 +174,59 @@ export class RoomsController {
     return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
   }
 
+    @Get('room/by-name')
+  @ApiOperation({ summary: 'Search rooms by name' })
+  @ApiHeader({
+    name: 'Accept-Language',
+    description: 'Language preference (en/ar)',
+    required: false,
+    example: 'en',
+  })
+  @ApiHeader({
+    name: 'Currency',
+    description: 'Currency preference (SAR/USD)',
+    required: false,
+    example: 'SAR',
+  })
+  @ApiQuery({ name: 'name', type: String, required: true })
+  @ApiResponse({
+    status: 200,
+    description: 'Rooms retrieved successfully',
+    type: [RoomResponse],
+  })
+  async searchRoomsByName(
+    @Query('name') name: string,
+    @Headers('Accept-Language') lang: string = 'en',
+    @Headers('Currency') currencyHeader: string = 'SAR',
+  ): Promise<RoomResponse[]> {
+    const rooms = await this.roomService.searchByName(name, lang);
+    return rooms.map(room => {
+      const isUSD = currencyHeader === 'USD';
+      const currency = isUSD
+        ? (lang === 'ar' ? room.currencyUSDAr : room.currencyUSDEn)
+        : (lang === 'ar' ? room.currencySarAr : room.currencySarEn);
+      const price = isUSD ? room.priceUsd : room.priceSar;
+      const roomName = lang === 'ar' ? room.nameAr : room.nameEn;
+
+      return new RoomResponse(
+        room.id,
+        roomName,
+        room.buildingType,
+        room.roomType,
+        room.maxGuests,
+        room.roomCount,
+        room.isAvailable,
+        room.season,
+        price,
+        currency,
+        room.mainImage,
+        room.showScreen,
+        room.showDosh,
+        room.showWifi,
+      );
+    });
+  }
+
   @Get()
   @ApiOperation({ summary: 'Get all active rooms' })
   @ApiHeader({

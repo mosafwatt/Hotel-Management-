@@ -1,6 +1,8 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, ManyToMany, JoinTable, OneToMany } from 'typeorm';
 import { Building } from './Building.entity';
 import { Facility } from './Facilities.entity';
+import { Cart } from './Cart.entity';
+import { Booking } from './Booking.entity';
 
 @Entity('packages')
 export class Package {
@@ -72,7 +74,7 @@ export class Package {
   building: Building;
 
   @Column({ name: 'building_type', type: 'varchar', length: 50 })
-  buildingType: string; 
+  buildingType: string;
 
   @ManyToMany(() => Facility)
   @JoinTable({
@@ -87,4 +89,10 @@ export class Package {
     }
   })
   facilities: Facility[];
+
+  @OneToMany(() => Cart, (cart) => cart.package)
+  cartItems: Cart[];
+
+  @ManyToMany(() => Booking, (booking) => booking.packages)
+  bookings: Booking[];
 }

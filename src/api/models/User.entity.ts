@@ -2,6 +2,7 @@ import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateCol
 import { RefreshToken } from './RefreshToken.entity';
 import { BookingPreferences } from './BookingPreferences.entity';
 import { Booking } from './Booking.entity';
+import { Cart } from './Cart.entity';
 
 @Entity('users')
 export class User {
@@ -77,4 +78,7 @@ export class User {
 
   @OneToMany(() => Booking, (booking) => booking.user)
   bookings: Booking[];
+
+  @OneToMany(() => Cart, (cart) => cart.user)
+  cartItems: Cart[];
 }

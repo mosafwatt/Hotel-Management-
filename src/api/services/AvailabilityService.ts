@@ -457,21 +457,21 @@ export class AvailabilityService {
 
   // Helper Methods
 
-  private async getConflictingBookings(
-    roomIds: string[],
-    checkin: Date,
-    checkout: Date
-  ): Promise<Booking[]> {
-    return this.bookingRepository.find({
-      where: {
-        roomId: In(roomIds),
-        status: In(['pending', 'confirmed', 'checked_in']),
-        checkInDate: LessThan(checkout),
-        checkOutDate: MoreThan(checkin)
-      },
-      order: { checkInDate: 'ASC' }
-    });
-  }
+private async getConflictingBookings(
+  roomIds: string[],
+  checkin: Date,
+  checkout: Date
+): Promise<Booking[]> {
+  return this.bookingRepository.find({
+    where: {
+      roomId: In(roomIds),
+      status: In(['pending', 'confirmed']),
+      checkInDate: LessThan(checkout),
+      checkOutDate: MoreThan(checkin)
+    },
+    order: { checkInDate: 'ASC' }
+  });
+}
 
   private parseMonthDate(monthString: string): Date {
     const date = new Date(monthString);
