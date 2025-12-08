@@ -1,236 +1,244 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Facility } from '../models/Facilities.entity';
-import { CreateFacilityDto, FacilityType } from '../controllers/Facilities/requests/CreateFacilityDto';
+import { Repository, In } from 'typeorm';
+import { Facility, FacilityType, ServiceCategory } from '../models/Facilities.entity';
+import { FacilityOption } from '../models/FacilityOption.entity';
+import { CreateFacilityDto } from '../controllers/Facilities/requests/CreateFacilityDto';
 import { UpdateFacilityDto } from '../controllers/Facilities/requests/UpdateFacilityDto';
-import { Logger } from '../../lib/logger';
+import { StructuredFacilitiesDto } from '../controllers/Facilities/responses/StructuredFacilitiesResponse';
 
 @Injectable()
 export class FacilityService {
-  private logger: Logger;
-
   constructor(
     @InjectRepository(Facility)
-    private facilityRepository: Repository<Facility>,
-  ) {
-    this.logger = new Logger('FacilityService');
-  }
+    private readonly facilityRepository: Repository<Facility>,
+    @InjectRepository(FacilityOption)
+    private readonly facilityOptionRepository: Repository<FacilityOption>,
+  ) {}
 
-
-async create(createFacilityDto: CreateFacilityDto): Promise<Facility> {
-  try {
-    // Check if facility with same English title already exists for this type
-    const existingFacility = await this.facilityRepository.findOne({
-      where: {
-        facilityType: createFacilityDto.facilityType,
-        titleEn: createFacilityDto.titleEn,
-        isActive: true,
-      },
-    });
-
-    if (existingFacility) {
-      throw new BadRequestException(`Facility with title "${createFacilityDto.titleEn}" already exists for this type`);
-    }
-
-    // Create the facility with the DTO data
-    const facility = this.facilityRepository.create({
-      ...createFacilityDto,
-      // Ensure options is properly formatted
-      options: createFacilityDto.options || [],
-    });
-
+  async create(createFacilityDto: CreateFacilityDto): Promise<Facility> {
+    const facility = this.facilityRepository.create(createFacilityDto);
     const savedFacility = await this.facilityRepository.save(facility);
 
-    // Ensure options are properly parsed after save
-    if (savedFacility.options && typeof savedFacility.options === 'string') {
-      try {
-        savedFacility.options = JSON.parse(savedFacility.options);
-      } catch (e) {
-        console.error('Failed to parse options after save:', e);
-        savedFacility.options = [];
-      }
+    // Create options if provided
+    if (createFacilityDto.options && createFacilityDto.options.length > 0) {
+      const options = createFacilityDto.options.map(optionDto => {
+        const option = this.facilityOptionRepository.create({
+          ...optionDto,
+          facilityId: savedFacility.id,
+        });
+        return option;
+      });
+      await this.facilityOptionRepository.save(options);
     }
 
-    // Handle nested array issue
-    if (Array.isArray(savedFacility.options) &&
-        savedFacility.options.length === 1 &&
-        Array.isArray(savedFacility.options[0])) {
-      savedFacility.options = savedFacility.options[0];
+    // Handle subItems (children facilities)
+    if (createFacilityDto.subItems && createFacilityDto.subItems.length > 0) {
+      const subItems = createFacilityDto.subItems.map(subItemDto => {
+        const subItem = this.facilityRepository.create({
+          ...subItemDto,
+          parentId: savedFacility.id,
+          facilityType: savedFacility.facilityType,
+        });
+        return subItem;
+      });
+      await this.facilityRepository.save(subItems);
     }
 
-    this.logger.info(`Facility created: ${savedFacility.id} (title: ${savedFacility.titleEn})`);
-    return savedFacility;
-  } catch (error) {
-    this.logger.error('Failed to create facility', error);
-
-    if (error.message.includes('uuid')) {
-      throw new BadRequestException('Invalid data format. Please check your input.');
-    }
-    if (error instanceof BadRequestException) {
-      throw error;
-    }
-
-    throw new BadRequestException('Failed to create facility');
+    return this.facilityRepository.findOne({
+      where: { id: savedFacility.id },
+      relations: ['options', 'children'],
+    });
   }
-}
 
-async findAll(lang: string = 'en'): Promise<Facility[]> {
+async getStructuredFacilities(lang: string = 'en'): Promise<StructuredFacilitiesDto> {
   const facilities = await this.facilityRepository.find({
     where: { isActive: true },
-    order: { createdAt: 'ASC' },
+    relations: ['options', 'children'],
+    order: { orderIndex: 'ASC' },
   });
 
-  // Ensure options are properly parsed
-  facilities.forEach(facility => {
-    if (facility.options) {
-      if (typeof facility.options === 'string') {
-        try {
-          facility.options = JSON.parse(facility.options);
-        } catch (e) {
-          console.error(`Failed to parse options for facility ${facility.id}:`, e);
-          facility.options = [];
-        }
-      }
+  const structuredData = new StructuredFacilitiesDto();
 
-      // Handle the nested empty array issue
-      if (Array.isArray(facility.options) &&
-          facility.options.length === 1 &&
-          Array.isArray(facility.options[0]) &&
-          facility.options[0].length === 0) {
-        console.warn(`Found nested empty array in findAll for facility ${facility.id}`);
-        facility.options = [];
+  // Helper function to get localized title
+  const getLocalizedTitle = (facility: Facility, lang: string) => {
+    return lang === 'ar' ? facility.titleAr : facility.titleEn;
+  };
+
+  // Helper function to create item
+  const createItem = (facility: Facility) => ({
+    id: facility.id,
+    title: getLocalizedTitle(facility, lang),
+  });
+
+  // Process all facilities
+  for (const facility of facilities) {
+    // AMENITIES: Group by type
+    if (facility.facilityType === FacilityType.HYGIENE_TOILETRIES) {
+      structuredData.hygieneAndToiletries.push(createItem(facility));
+    }
+    else if (facility.facilityType === FacilityType.FOOD_BEVERAGES) {
+      structuredData.foodAndBeverages.push(createItem(facility));
+    }
+
+    // ROOM SERVICE: Include items that are children of the main room service
+    else if (facility.facilityType === FacilityType.ROOM_SERVICE && facility.parentId) {
+      structuredData.roomServiceList.push(createItem(facility));
+    }
+
+    // LUGGAGE SERVICE: Include items that are children of the main luggage service
+    else if (facility.facilityType === FacilityType.LUGGAGE_SERVICE && facility.parentId) {
+      structuredData.luggageServiceList.push(createItem(facility));
+    }
+
+    // LAUNDRY: Include laundry items with service_category
+    else if (facility.facilityType === FacilityType.LAUNDRY_SERVICE &&
+             facility.serviceCategory &&
+             facility.hasOptions) {
+      const options = facility.options?.map(opt => ({
+        id: opt.id,
+        title: lang === 'ar' ? opt.titleAr : opt.titleEn,
+        values: lang === 'ar' ? opt.titleAr : opt.titleEn,
+      })) || [];
+
+      const dropdownItem = {
+        ...createItem(facility),
+        options,
+      };
+
+      switch (facility.serviceCategory) {
+        case ServiceCategory.LAUNDRY_MEN:
+          structuredData.dropdownMenList.push(dropdownItem);
+          break;
+        case ServiceCategory.LAUNDRY_WOMEN:
+          structuredData.dropdownWomenList.push(dropdownItem);
+          break;
+        case ServiceCategory.LAUNDRY_KIDS:
+          structuredData.dropdownKidsList.push(dropdownItem);
+          break;
       }
     }
+  }
+
+  // Sort all lists by orderIndex
+  structuredData.hygieneAndToiletries.sort((a, b) => {
+    const facilityA = facilities.find(f => f.id === a.id);
+    const facilityB = facilities.find(f => f.id === b.id);
+    return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
   });
 
-  return facilities;
+  structuredData.foodAndBeverages.sort((a, b) => {
+    const facilityA = facilities.find(f => f.id === a.id);
+    const facilityB = facilities.find(f => f.id === b.id);
+    return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
+  });
+
+  structuredData.roomServiceList.sort((a, b) => {
+    const facilityA = facilities.find(f => f.id === a.id);
+    const facilityB = facilities.find(f => f.id === b.id);
+    return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
+  });
+
+  structuredData.luggageServiceList.sort((a, b) => {
+    const facilityA = facilities.find(f => f.id === a.id);
+    const facilityB = facilities.find(f => f.id === b.id);
+    return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
+  });
+
+  return structuredData;
 }
 
-  async findOne(id: string): Promise<Facility> {
+  async getLaundryServices(lang: string = 'en'): Promise<any> {
+    const laundryFacilities = await this.facilityRepository.find({
+      where: {
+        facilityType: FacilityType.LAUNDRY_SERVICE,
+        isActive: true,
+      },
+      relations: ['options'],
+      order: { orderIndex: 'ASC' },
+    });
+
+    const getLocalizedTitle = (facility: Facility, lang: string) => {
+      return lang === 'ar' ? facility.titleAr : facility.titleEn;
+    };
+
+    const result = {
+      dropdownMenList: [],
+      dropdownWomenList: [],
+      dropdownKidsList: [],
+    };
+
+    for (const facility of laundryFacilities) {
+      const title = getLocalizedTitle(facility, lang);
+      const options = facility.options?.map(opt => ({
+        id: opt.id,
+        title: lang === 'ar' ? opt.titleAr : opt.titleEn,
+        values: lang === 'ar' ? opt.titleAr : opt.titleEn,
+      })) || [];
+
+      const dropdownItem = {
+        id: facility.id,
+        title,
+        titleAr: facility.titleAr,
+        titleEn: facility.titleEn,
+        priceSar: facility.priceSar,
+        options,
+      };
+
+      switch (facility.serviceCategory) {
+        case ServiceCategory.LAUNDRY_MEN:
+          result.dropdownMenList.push(dropdownItem);
+          break;
+        case ServiceCategory.LAUNDRY_WOMEN:
+          result.dropdownWomenList.push(dropdownItem);
+          break;
+        case ServiceCategory.LAUNDRY_KIDS:
+          result.dropdownKidsList.push(dropdownItem);
+          break;
+      }
+    }
+
+    return result;
+  }
+
+  async findOne(id: string, lang: string = 'en'): Promise<Facility> {
     const facility = await this.facilityRepository.findOne({
       where: { id, isActive: true },
+      relations: ['options', 'children'],
     });
 
     if (!facility) {
-      throw new NotFoundException('Facility not found');
+      throw new NotFoundException(`Facility with ID ${id} not found`);
     }
 
     return facility;
   }
 
-async update(id: string, updateFacilityDto: UpdateFacilityDto): Promise<Facility> {
-  const facility = await this.findOne(id);
-  const updatedFacility = this.facilityRepository.merge(facility, updateFacilityDto);
-  const savedFacility = await this.facilityRepository.save(updatedFacility);
-  this.logger.info(`Facility updated: ${id}`);
-  return savedFacility;
-}
+  async update(id: string, updateFacilityDto: UpdateFacilityDto): Promise<Facility> {
+    const facility = await this.facilityRepository.findOne({ where: { id } });
 
-  async remove(id: string): Promise<void> {
-    const facility = await this.findOne(id);
-    facility.isActive = false;
+    if (!facility) {
+      throw new NotFoundException(`Facility with ID ${id} not found`);
+    }
+
+    Object.assign(facility, updateFacilityDto);
     await this.facilityRepository.save(facility);
 
-    this.logger.info(`Facility soft deleted: ${id}`);
-  }
-
- async getAllFacilities(lang: string = 'en'): Promise<any> {
-    const facilities = await this.findAll(lang);
-
-    // Group facilities by type and map to response format
-    const amenities = this.filterAndMapFacilities(facilities, FacilityType.AMENITIES, lang);
-    const roomService = this.filterAndMapFacilities(facilities, FacilityType.ROOM_SERVICE, lang);
-    const luggageService = this.filterAndMapFacilities(facilities, FacilityType.LUGGAGE_SERVICE, lang);
-    const dropdownMenList = this.filterAndMapFacilities(facilities, FacilityType.LAUNDRY_MEN, lang);
-    const dropdownWomenList = this.filterAndMapFacilities(facilities, FacilityType.LAUNDRY_WOMEN, lang);
-    const dropdownKidsList = this.filterAndMapFacilities(facilities, FacilityType.LAUNDRY_KIDS, lang);
-
-    // Group amenities by category
-    const groupedAmenities = {
-      hygieneAndToiletries: amenities.filter(a => a.category === 'Hygiene and Toiletries'),
-      foodAndBeverages: amenities.filter(a => a.category === 'Food and Beverages'),
-    };
-
-    return {
-      amenities: groupedAmenities,
-      roomService,
-      luggageService,
-      dropdownMenList,
-      dropdownWomenList,
-      dropdownKidsList,
-    };
-  }
-
-private filterAndMapFacilities(facilities: Facility[], type: FacilityType, lang: string): any[] {
-  return facilities
-    .filter(f => f.facilityType === type)
-    .map(f => {
-      // Ensure options is an array and properly formatted
-      let options = f.options || [];
-
-      // Handle the case where options might be stored as string
-      if (typeof options === 'string') {
-        try {
-          options = JSON.parse(options);
-        } catch (e) {
-          console.error(`Failed to parse options for facility ${f.id}:`, e);
-          options = [];
-        }
-      }
-
-      // Also check if it's an array but the first element is an empty array (your current issue)
-      if (Array.isArray(options) && options.length === 1 && Array.isArray(options[0]) && options[0].length === 0) {
-        console.warn(`Found nested empty array for facility ${f.id}, resetting options`);
-        options = [];
-      }
-
-      // If options is still not an array, reset it
-      if (!Array.isArray(options)) {
-        console.warn(`Options is not an array for facility ${f.id}, resetting`);
-        options = [];
-      }
-
-      // Map options with correct language
-      const mappedOptions = options.map((opt: any) => {
-        // Check if opt is a valid object
-        if (!opt || typeof opt !== 'object') {
-          console.warn(`Invalid option object for facility ${f.id}:`, opt);
-          return null;
-        }
-
-        const option: any = {
-          id: opt.id || `option-${Math.random().toString(36).substr(2, 9)}`,
-          title: lang === 'ar' ? (opt.titleAr || opt.title || '') : (opt.titleEn || opt.title || ''),
-        };
-
-        // Include values if it exists
-        if (opt.values !== undefined && opt.values !== null) {
-          option.values = opt.values;
-        }
-
-        return option;
-      }).filter(opt => opt !== null); // Remove null options
-
-      const result: any = {
-        id: f.id,
-        title: lang === 'ar' ? f.titleAr : f.titleEn,
-      };
-
-      // Only include options if they exist
-      if (mappedOptions.length > 0) {
-        result.options = mappedOptions;
-      }
-
-      // Include category and serviceType if they exist
-      if (f.category) {
-        result.category = f.category;
-      }
-      if (f.serviceType) {
-        result.serviceType = f.serviceType;
-      }
-
-      return result;
+    return this.facilityRepository.findOne({
+      where: { id },
+      relations: ['options', 'children'],
     });
-}
+  }
+
+  async remove(id: string): Promise<void> {
+    const facility = await this.facilityRepository.findOne({ where: { id } });
+
+    if (!facility) {
+      throw new NotFoundException(`Facility with ID ${id} not found`);
+    }
+
+    // Soft delete by setting isActive to false
+    facility.isActive = false;
+    await this.facilityRepository.save(facility);
+  }
 }

@@ -9,7 +9,9 @@ import { BuildingService } from '../services/BuildingService';
 import { AvailabilityService } from '../services/AvailabilityService';
 import { Building } from '../models/Building.entity';
 import { Facility } from '../models/Facilities.entity';
+import { FacilityOption } from '../models/FacilityOption.entity';
 import { Booking } from '../models/Booking.entity';
+import { FacilityMapper } from '../services/mappers/FacilityMapper';
 
 
 @Module({
@@ -19,6 +21,7 @@ import { Booking } from '../models/Booking.entity';
       Building,
       Booking,
       Facility,
+      FacilityOption,
 
     ]),
 
@@ -30,6 +33,7 @@ import { Booking } from '../models/Booking.entity';
     AvailabilityService,
     DigitalOceanSpacesProvider,
     FacilityService,
+    FacilityMapper,
   ],
   exports: [RoomService],
 })

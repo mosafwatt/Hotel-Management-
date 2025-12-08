@@ -1,14 +1,29 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsString, IsNotEmpty, IsOptional, IsArray, IsEnum, ValidateNested } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsArray, IsEnum, ValidateNested, IsNumber, IsObject } from 'class-validator';
 
 export enum FacilityType {
-  AMENITIES = 'amenities',
-  ROOM_SERVICE = 'room_service',
+  LAUNDRY_SERVICE = 'laundry_service',
   LUGGAGE_SERVICE = 'luggage_service',
+  ROOM_SERVICE = 'room_service',
+  AMENITIES = 'amenities',
+  FOOD_BEVERAGES = 'food_beverages',
+  HYGIENE_TOILETRIES = 'hygiene_toiletries'
+}
+
+export enum ServiceCategory {
   LAUNDRY_MEN = 'laundry_men',
   LAUNDRY_WOMEN = 'laundry_women',
-  LAUNDRY_KIDS = 'laundry_kids'
+  LAUNDRY_KIDS = 'laundry_kids',
+  LAUNDRY_GENERAL = 'laundry_general'
+}
+
+export enum ServiceType {
+  QUICK = 'quick',
+  NORMAL = 'normal',
+  DRY_WASHING = 'dry_washing',
+  STEAM_WASHING = 'steam_washing',
+  CLOTHES_IRONING = 'clothes_ironing'
 }
 
 export class FacilityOptionDto {
@@ -27,10 +42,51 @@ export class FacilityOptionDto {
   @IsNotEmpty()
   titleAr: string;
 
-  @ApiProperty({ example: 'option 1', required: false })
+  @ApiProperty({ example: 120.00, required: false })
+  @IsNumber()
+  @IsOptional()
+  priceSar?: number;
+
+  @ApiProperty({ example: 'Description', required: false })
   @IsString()
   @IsOptional()
-  values?: string;
+  descriptionEn?: string;
+
+  @ApiProperty({ example: 'وصف', required: false })
+  @IsString()
+  @IsOptional()
+  descriptionAr?: string;
+}
+
+export class SubItemDto {
+  @ApiProperty({ example: 'subitem-1' })
+  @IsString()
+  @IsNotEmpty()
+  id: string;
+
+  @ApiProperty({ example: 'Sub Item 1' })
+  @IsString()
+  @IsNotEmpty()
+  titleEn: string;
+
+  @ApiProperty({ example: 'عنصر فرعي 1' })
+  @IsString()
+  @IsNotEmpty()
+  titleAr: string;
+
+  @ApiProperty({ example: 120.00, required: false })
+  @IsNumber()
+  @IsOptional()
+  priceSar?: number;
+
+  @ApiProperty({
+    enum: ServiceType,
+    example: ServiceType.QUICK,
+    required: false
+  })
+  @IsEnum(ServiceType)
+  @IsOptional()
+  serviceType?: ServiceType;
 }
 
 export class CreateFacilityDto {
@@ -49,6 +105,58 @@ export class CreateFacilityDto {
   @IsNotEmpty()
   titleAr: string;
 
+  @ApiProperty({ example: 'icon-soap', required: false })
+  @IsString()
+  @IsOptional()
+  icon?: string;
+
+  @ApiProperty({ example: 120.00, required: false })
+  @IsNumber()
+  @IsOptional()
+  priceSar?: number;
+
+  @ApiProperty({ example: 'Description', required: false })
+  @IsString()
+  @IsOptional()
+  descriptionEn?: string;
+
+  @ApiProperty({ example: 'وصف', required: false })
+  @IsString()
+  @IsOptional()
+  descriptionAr?: string;
+
+  @ApiProperty({
+    enum: ServiceCategory,
+    example: ServiceCategory.LAUNDRY_MEN,
+    required: false
+  })
+  @IsEnum(ServiceCategory)
+  @IsOptional()
+  serviceCategory?: ServiceCategory;
+
+  @ApiProperty({
+    enum: ServiceType,
+    example: ServiceType.QUICK,
+    required: false
+  })
+  @IsEnum(ServiceType)
+  @IsOptional()
+  serviceType?: ServiceType;
+
+  @ApiProperty({ example: 'parent-uuid', required: false })
+  @IsString()
+  @IsOptional()
+  parentId?: string;
+
+  @ApiProperty({ example: 1, required: false })
+  @IsNumber()
+  @IsOptional()
+  orderIndex?: number;
+
+  @ApiProperty({ example: true, required: false })
+  @IsOptional()
+  hasOptions?: boolean;
+
   @ApiProperty({ type: [FacilityOptionDto], required: false })
   @ValidateNested({ each: true })
   @Type(() => FacilityOptionDto)
@@ -56,13 +164,10 @@ export class CreateFacilityDto {
   @IsOptional()
   options?: FacilityOptionDto[];
 
-  @ApiProperty({ example: 'Toiletries', required: false })
-  @IsString()
+  @ApiProperty({ type: [SubItemDto], required: false })
+  @ValidateNested({ each: true })
+  @Type(() => SubItemDto)
+  @IsArray()
   @IsOptional()
-  category?: string;
-
-  @ApiProperty({ example: 'quick', required: false })
-  @IsString()
-  @IsOptional()
-  serviceType?: string;
+  subItems?: SubItemDto[];
 }

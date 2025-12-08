@@ -1,4 +1,43 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { StructuredFacilitiesDto } from '../responses/StructuredFacilitiesResponse';
+
+export class FacilityItemDto {
+  @ApiProperty({ example: 'soap' })
+  id: string;
+
+  @ApiProperty({ example: 'Soap' })
+  title: string;
+
+  @ApiProperty({ example: 'صابون', required: false })
+  titleAr?: string;
+
+  @ApiProperty({ example: 'Soap', required: false })
+  titleEn?: string;
+
+  @ApiProperty({ example: 120.00, required: false })
+  priceSar?: number;
+
+  constructor(id: string, title: string, titleAr?: string, titleEn?: string, priceSar?: number) {
+    this.id = id;
+    this.title = title;
+    this.titleAr = titleAr;
+    this.titleEn = titleEn;
+    this.priceSar = priceSar;
+  }
+}
+
+export class AmenitiesGroupDto {
+  @ApiProperty({ type: [FacilityItemDto] })
+  hygieneAndToiletries: FacilityItemDto[];
+
+  @ApiProperty({ type: [FacilityItemDto] })
+  foodAndBeverages: FacilityItemDto[];
+
+  constructor(hygieneAndToiletries: FacilityItemDto[], foodAndBeverages: FacilityItemDto[]) {
+    this.hygieneAndToiletries = hygieneAndToiletries;
+    this.foodAndBeverages = foodAndBeverages;
+  }
+}
 
 export class FacilityOptionResponse {
   @ApiProperty({ example: 'option-1' })
@@ -7,22 +46,60 @@ export class FacilityOptionResponse {
   @ApiProperty({ example: 'Option 1' })
   title: string;
 
-  @ApiProperty({ example: 'option 1', required: false })
-  values?: string;
+  @ApiProperty({ example: 'الخيار 1' })
+  titleAr: string;
+
+  @ApiProperty({ example: 'Option 1' })
+  titleEn: string;
+
+  @ApiProperty({ example: 120.00, required: false })
+  priceSar?: number;
+
+  @ApiProperty({ example: 'Description', required: false })
+  description?: string;
+
+  @ApiProperty({ example: 'وصف', required: false })
+  descriptionAr?: string;
+
+  @ApiProperty({ example: 'Description', required: false })
+  descriptionEn?: string;
+
+  constructor(
+    id: string,
+    title: string,
+    titleAr: string,
+    titleEn: string,
+    priceSar?: number,
+    description?: string,
+    descriptionAr?: string,
+    descriptionEn?: string
+  ) {
+    this.id = id;
+    this.title = title;
+    this.titleAr = titleAr;
+    this.titleEn = titleEn;
+    this.priceSar = priceSar;
+    this.description = description;
+    this.descriptionAr = descriptionAr;
+    this.descriptionEn = descriptionEn;
+  }
 }
 
-export class FacilityItemResponse {
-  @ApiProperty({ example: 'soap' })
+export class SubItemResponse {
+  @ApiProperty({ example: 'subitem-1' })
   id: string;
 
-  @ApiProperty({ example: 'Soap' })
+  @ApiProperty({ example: 'Sub Item 1' })
   title: string;
 
-  @ApiProperty({ type: [FacilityOptionResponse], required: false })
-  options?: FacilityOptionResponse[];
+  @ApiProperty({ example: 'عنصر فرعي 1' })
+  titleAr: string;
 
-  @ApiProperty({ example: 'Hygiene and Toiletries', required: false })
-  category?: string;
+  @ApiProperty({ example: 'Sub Item 1' })
+  titleEn: string;
+
+  @ApiProperty({ example: 120.00, required: false })
+  priceSar?: number;
 
   @ApiProperty({ example: 'quick', required: false })
   serviceType?: string;
@@ -30,58 +107,180 @@ export class FacilityItemResponse {
   constructor(
     id: string,
     title: string,
-    options?: FacilityOptionResponse[],
-    category?: string,
-    serviceType?: string,
+    titleAr: string,
+    titleEn: string,
+    priceSar?: number,
+    serviceType?: string
   ) {
     this.id = id;
     this.title = title;
-    this.options = options;
-    this.category = category;
+    this.titleAr = titleAr;
+    this.titleEn = titleEn;
+    this.priceSar = priceSar;
     this.serviceType = serviceType;
   }
 }
 
-export class AmenitiesGroupResponse {
-  @ApiProperty({ type: [FacilityItemResponse] })
-  hygieneAndToiletries: FacilityItemResponse[];
+export class FacilityItemResponse {
+  @ApiProperty({ example: 'facility-uuid' })
+  id: string;
 
-  @ApiProperty({ type: [FacilityItemResponse] })
-  foodAndBeverages: FacilityItemResponse[];
-}
+  @ApiProperty({ example: 'Soap' })
+  title: string;
 
-export class FacilitiesResponse {
-  @ApiProperty({ type: AmenitiesGroupResponse })
-  amenities: AmenitiesGroupResponse;
+  @ApiProperty({ example: 'صابون' })
+  titleAr: string;
 
-  @ApiProperty({ type: [FacilityItemResponse] })
-  roomService: FacilityItemResponse[];
+  @ApiProperty({ example: 'Soap' })
+  titleEn: string;
 
-  @ApiProperty({ type: [FacilityItemResponse] })
-  luggageService: FacilityItemResponse[];
+  @ApiProperty({ enum: ['amenities', 'room_service', 'luggage_service', 'laundry_service', 'food_beverages', 'hygiene_toiletries'] })
+  facilityType: string;
 
-  @ApiProperty({ type: [FacilityItemResponse] })
-  dropdownMenList: FacilityItemResponse[];
+  @ApiProperty({ example: 'icon-soap', required: false })
+  icon?: string;
 
-  @ApiProperty({ type: [FacilityItemResponse] })
-  dropdownWomenList: FacilityItemResponse[];
+  @ApiProperty({ example: '120.00 SAR', required: false })
+  price?: string;
 
-  @ApiProperty({ type: [FacilityItemResponse] })
-  dropdownKidsList: FacilityItemResponse[];
+  @ApiProperty({ example: 'Description', required: false })
+  description?: string;
+
+  @ApiProperty({ example: 'وصف', required: false })
+  descriptionAr?: string;
+
+  @ApiProperty({ example: 'Description', required: false })
+  descriptionEn?: string;
+
+  @ApiProperty({ example: 'laundry_men', required: false })
+  serviceCategory?: string;
+
+  @ApiProperty({ example: 'quick', required: false })
+  serviceType?: string;
+
+  @ApiProperty({ type: [FacilityOptionResponse], required: false })
+  options?: FacilityOptionResponse[];
+
+  @ApiProperty({ type: [SubItemResponse], required: false })
+  subItems?: SubItemResponse[];
+
+  @ApiProperty({ example: 1 })
+  orderIndex: number;
 
   constructor(
-    amenities: AmenitiesGroupResponse,
-    roomService: FacilityItemResponse[],
-    luggageService: FacilityItemResponse[],
-    dropdownMenList: FacilityItemResponse[],
-    dropdownWomenList: FacilityItemResponse[],
-    dropdownKidsList: FacilityItemResponse[],
+    id: string,
+    title: string,
+    titleAr: string,
+    titleEn: string,
+    facilityType: string,
+    icon?: string,
+    price?: string,
+    description?: string,
+    descriptionAr?: string,
+    descriptionEn?: string,
+    serviceCategory?: string,
+    serviceType?: string,
+    options?: FacilityOptionResponse[],
+    subItems?: SubItemResponse[],
+    orderIndex: number = 0
   ) {
-    this.amenities = amenities;
-    this.roomService = roomService;
-    this.luggageService = luggageService;
-    this.dropdownMenList = dropdownMenList;
-    this.dropdownWomenList = dropdownWomenList;
-    this.dropdownKidsList = dropdownKidsList;
+    this.id = id;
+    this.title = title;
+    this.titleAr = titleAr;
+    this.titleEn = titleEn;
+    this.facilityType = facilityType;
+    this.icon = icon;
+    this.price = price;
+    this.description = description;
+    this.descriptionAr = descriptionAr;
+    this.descriptionEn = descriptionEn;
+    this.serviceCategory = serviceCategory;
+    this.serviceType = serviceType;
+    this.options = options;
+    this.subItems = subItems;
+    this.orderIndex = orderIndex;
+  }
+}
+
+export class DropdownItemDto {
+  @ApiProperty({ example: 'thobe-quick' })
+  id: string;
+
+  @ApiProperty({ example: 'Thobe - Quick' })
+  title: string;
+
+  @ApiProperty({ example: 'ثوب - سريع', required: false })
+  titleAr?: string;
+
+  @ApiProperty({ example: 'Thobe - Quick', required: false })
+  titleEn?: string;
+
+  @ApiProperty({ example: 120.00, required: false })
+  priceSar?: number;
+
+  @ApiProperty({
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', example: 'option-1' },
+        title: { type: 'string', example: 'Option 1' },
+        values: { type: 'string', example: 'Option 1' }
+      }
+    }
+  })
+  options: Array<{
+    id: string;
+    title: string;
+    values?: string;
+  }>;
+
+  constructor(
+    id: string,
+    title: string,
+    options: Array<{ id: string; title: string; values?: string }>,
+    titleAr?: string,
+    titleEn?: string,
+    priceSar?: number
+  ) {
+    this.id = id;
+    this.title = title;
+    this.titleAr = titleAr;
+    this.titleEn = titleEn;
+    this.priceSar = priceSar;
+    this.options = options;
+  }
+}
+
+
+export class StructuredFacilitiesResponse {
+  @ApiProperty({ type: AmenitiesGroupDto })
+  amenities: AmenitiesGroupDto;
+
+  @ApiProperty({ type: [FacilityItemDto] })
+  roomServiceList: FacilityItemDto[];
+
+  @ApiProperty({ type: [FacilityItemDto] })
+  luggageServiceList: FacilityItemDto[];
+
+  @ApiProperty({ type: [DropdownItemDto] })
+  dropdownMenList: DropdownItemDto[];
+
+  @ApiProperty({ type: [DropdownItemDto] })
+  dropdownWomenList: DropdownItemDto[];
+
+  @ApiProperty({ type: [DropdownItemDto] })
+  dropdownKidsList: DropdownItemDto[];
+
+  constructor(structuredData: StructuredFacilitiesDto) {
+    this.amenities = new AmenitiesGroupDto(
+      structuredData.hygieneAndToiletries,
+      structuredData.foodAndBeverages
+    );
+    this.roomServiceList = structuredData.roomServiceList;
+    this.luggageServiceList = structuredData.luggageServiceList;
+    this.dropdownMenList = structuredData.dropdownMenList;
+    this.dropdownWomenList = structuredData.dropdownWomenList;
+    this.dropdownKidsList = structuredData.dropdownKidsList;
   }
 }

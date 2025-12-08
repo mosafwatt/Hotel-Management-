@@ -11,9 +11,11 @@ export class BookingRoomItemDto {
   @IsNumber()
   @Min(1)
   quantity: number;
+
 }
 
 export class BookingPackageItemDto {
+  
   @ApiProperty({ example: 'package-uuid' })
   @IsString()
   packageId: string;

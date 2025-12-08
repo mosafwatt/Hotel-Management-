@@ -92,22 +92,61 @@ export class UpdateProfileTables1764867856421 implements MigrationInterface {
 
             const currentValues = currentEnumValues.map((v: any) => v.enumlabel);
 
-            // Only rename and recreate if values are different
-            if (!currentValues.includes('completed') || currentValues.includes('checked_in') || currentValues.includes('checked_out')) {
-                await queryRunner.query(`ALTER TYPE "public"."bookings_status_enum" RENAME TO "bookings_status_enum_old"`);
-                await queryRunner.query(`CREATE TYPE "public"."bookings_status_enum" AS ENUM('pending', 'confirmed', 'cancelled', 'completed')`);
-                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" DROP DEFAULT`);
+            // Only proceed with migration if we have old values to update
+            if (currentValues.includes('checked_in') || currentValues.includes('checked_out')) {
+                // Create a temporary text column to hold the transformed values
+                await queryRunner.query(`ALTER TABLE "bookings" ADD COLUMN "status_temp" text`);
 
-                // Handle data conversion
+                // Copy and transform data
                 await queryRunner.query(`
                     UPDATE "bookings"
-                    SET "status" = 'completed'
-                    WHERE "status" IN ('checked_in', 'checked_out')
+                    SET "status_temp" =
+                        CASE
+                            WHEN status::text IN ('checked_in', 'checked_out') THEN 'completed'
+                            ELSE status::text
+                        END
                 `);
 
-                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" TYPE "public"."bookings_status_enum" USING "status"::"text"::"public"."bookings_status_enum"`);
-                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" SET DEFAULT 'pending'`);
-                await queryRunner.query(`DROP TYPE "public"."bookings_status_enum_old"`);
+                // Drop the old enum column
+                await queryRunner.query(`ALTER TABLE "bookings" DROP COLUMN "status"`);
+
+                // Create new enum type
+                await queryRunner.query(`CREATE TYPE "public"."bookings_status_enum_new" AS ENUM('pending', 'confirmed', 'cancelled', 'completed')`);
+
+                // Add new column with the new enum type
+                await queryRunner.query(`ALTER TABLE "bookings" ADD COLUMN "status" "public"."bookings_status_enum_new" DEFAULT 'pending'::bookings_status_enum_new`);
+
+                // Copy data from temp column to new column
+                await queryRunner.query(`
+                    UPDATE "bookings"
+                    SET "status" = status_temp::"public"."bookings_status_enum_new"
+                    WHERE status_temp IS NOT NULL
+                `);
+
+                // Drop the temporary column
+                await queryRunner.query(`ALTER TABLE "bookings" DROP COLUMN "status_temp"`);
+
+                // Drop the old enum type
+                await queryRunner.query(`DROP TYPE "public"."bookings_status_enum"`);
+
+                // Rename the new enum type
+                await queryRunner.query(`ALTER TYPE "public"."bookings_status_enum_new" RENAME TO "bookings_status_enum"`);
+
+                // Set the default value
+                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" SET DEFAULT 'pending'::bookings_status_enum`);
+            } else {
+                // Check if we need to add 'completed' to the enum
+                if (!currentValues.includes('completed')) {
+                    // Try to add 'completed' to existing enum
+                    try {
+                        await queryRunner.query(`
+                            ALTER TYPE "public"."bookings_status_enum"
+                            ADD VALUE 'completed' AFTER 'cancelled'
+                        `);
+                    } catch (error) {
+                        console.log('Error adding completed to enum:', error);
+                    }
+                }
             }
         } else {
             // Create the enum if it doesn't exist
@@ -115,7 +154,18 @@ export class UpdateProfileTables1764867856421 implements MigrationInterface {
 
             // If status column exists, update it to use the new enum
             if (existingColumns.includes('status')) {
-                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" TYPE "public"."bookings_status_enum" USING "status"::"text"::"public"."bookings_status_enum"`);
+                // First convert any old values
+                await queryRunner.query(`
+                    UPDATE "bookings"
+                    SET "status" = 'completed'
+                    WHERE "status" IN ('checked_in', 'checked_out')
+                `);
+
+                // Convert column to text temporarily
+                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" TYPE text`);
+
+                // Convert to new enum type
+                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" TYPE "public"."bookings_status_enum" USING status::"public"."bookings_status_enum"`);
                 await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" SET DEFAULT 'pending'`);
             }
         }
@@ -141,7 +191,7 @@ export class UpdateProfileTables1764867856421 implements MigrationInterface {
         `);
 
         if (enumExists.length > 0) {
-            // Check if we need to revert
+            // Check current enum values
             const currentEnumValues = await queryRunner.query(`
                 SELECT enumlabel
                 FROM pg_enum
@@ -151,21 +201,48 @@ export class UpdateProfileTables1764867856421 implements MigrationInterface {
 
             const currentValues = currentEnumValues.map((v: any) => v.enumlabel);
 
-            if (!currentValues.includes('checked_in') || !currentValues.includes('checked_out')) {
-                await queryRunner.query(`CREATE TYPE "public"."bookings_status_enum_old" AS ENUM('pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled')`);
-                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" DROP DEFAULT`);
+            // If we have 'completed' value (from our migration), revert to old enum
+            if (currentValues.includes('completed')) {
+                // Create a temporary text column
+                await queryRunner.query(`ALTER TABLE "bookings" ADD COLUMN "status_temp" text`);
 
-                // Convert 'completed' back to 'checked_out' during rollback
+                // Copy and transform data - convert 'completed' back to 'checked_out'
                 await queryRunner.query(`
                     UPDATE "bookings"
-                    SET "status" = 'checked_out'
-                    WHERE "status" = 'completed'
+                    SET "status_temp" =
+                        CASE
+                            WHEN status::text = 'completed' THEN 'checked_out'
+                            ELSE status::text
+                        END
                 `);
 
-                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" TYPE "public"."bookings_status_enum_old" USING "status"::"text"::"public"."bookings_status_enum_old"`);
-                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" SET DEFAULT 'pending'`);
+                // Drop the current enum column
+                await queryRunner.query(`ALTER TABLE "bookings" DROP COLUMN "status"`);
+
+                // Create old enum type
+                await queryRunner.query(`CREATE TYPE "public"."bookings_status_enum_old" AS ENUM('pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled')`);
+
+                // Add new column with old enum type
+                await queryRunner.query(`ALTER TABLE "bookings" ADD COLUMN "status" "public"."bookings_status_enum_old" DEFAULT 'pending'::bookings_status_enum_old`);
+
+                // Copy data from temp column
+                await queryRunner.query(`
+                    UPDATE "bookings"
+                    SET "status" = status_temp::"public"."bookings_status_enum_old"
+                    WHERE status_temp IS NOT NULL
+                `);
+
+                // Drop temporary column
+                await queryRunner.query(`ALTER TABLE "bookings" DROP COLUMN "status_temp"`);
+
+                // Drop the new enum type
                 await queryRunner.query(`DROP TYPE "public"."bookings_status_enum"`);
+
+                // Rename old enum type back to original name
                 await queryRunner.query(`ALTER TYPE "public"."bookings_status_enum_old" RENAME TO "bookings_status_enum"`);
+
+                // Set default value
+                await queryRunner.query(`ALTER TABLE "bookings" ALTER COLUMN "status" SET DEFAULT 'pending'::bookings_status_enum`);
             }
         }
 

@@ -2,12 +2,13 @@ import { DataSource } from 'typeorm';
 import { User } from './api/models/User.entity';
 import { Rooms } from './api/models/Room.entity';
 import { RefreshToken } from './api/models/RefreshToken.entity';
-import { Building } from './api/models/Building.entity'
-import { Facility } from './api/models/Facilities.entity'
-import { Booking } from './api/models/Booking.entity'
-import { BookingPreferences } from './api/models/BookingPreferences.entity'
-import { ServiceUsage } from './api/models/ServiceUsage.entity'
-import { Payment } from './api/models/Payment.entity'
+import { Building } from './api/models/Building.entity';
+import { Facility } from './api/models/Facilities.entity';
+import { Booking } from './api/models/Booking.entity';
+import { FacilityOption } from './api/models/FacilityOption.entity';
+import { BookingPreferences } from './api/models/BookingPreferences.entity';
+import { ServiceUsage } from './api/models/ServiceUsage.entity';
+import { Payment } from './api/models/Payment.entity';
 import { Package } from './api/models/Package.entity';
 import { env } from './env';
 import * as dotenv from 'dotenv';
@@ -36,6 +37,7 @@ export const AppDataSource = new DataSource({
     BookingPreferences,
     Booking,
     Cart,
+    FacilityOption
    ],
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
