@@ -21,6 +21,8 @@ export class UserData {
   @ApiProperty({ example: 'john@example.com' })
   email: string;
 
+  @ApiProperty({example: 'https://example.com/images/profile.jpg' })
+  profileImage: string;
 }
 
 export class AuthResponse {
@@ -44,6 +46,7 @@ export class AuthResponse {
     fullName: string,
     mobileNumber: string,
     email: string,
+    profileImage: string = null,
   ) {
     this.success = true;
     this.message = message;
@@ -56,9 +59,15 @@ export class AuthResponse {
       fullName,
       mobileNumber,
       email,
+      profileImage: profileImage || this.getDefaultProfileImage(),
     };
   }
+
+  private getDefaultProfileImage(): string {
+    return 'https://swipebay-media.fra1.digitaloceanspaces.com/general/66955377-2712-4d07-89a5-e8b9206621f9.png'
+  }
 }
+
 
 export class RefreshTokenResponse {
   @ApiProperty({ example: true })
@@ -73,7 +82,7 @@ export class RefreshTokenResponse {
   @ApiProperty({ type: UserData, required: false })
   user?: UserData;
 
-  constructor(
+   constructor(
     accessToken: string,
     refreshToken: string,
     user?: UserData
@@ -85,7 +94,10 @@ export class RefreshTokenResponse {
       refreshToken,
     };
     if (user) {
-      this.user = user;
+      this.user = {
+        ...user,
+        profileImage: user.profileImage
+      };
     }
   }
 }

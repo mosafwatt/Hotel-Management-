@@ -47,6 +47,7 @@ export class AuthController {
       result.user.fullName,
       result.user.mobileNumber,
       result.user.email,
+      result.user.profileImage,
     );
   }
 
@@ -102,6 +103,7 @@ export class AuthController {
           fullName: result.user.fullName,
           mobileNumber: result.user.mobileNumber,
           email: result.user.email,
+          profileImage: result.user.profileImage,
         }
       );
     }

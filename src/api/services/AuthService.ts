@@ -117,6 +117,7 @@ console.log('===================');
       fullName: string;
       mobileNumber: string;
       email: string;
+      profileImage: string;
     }
   }> {
     const { mobileNumber, otp } = verifyDto;
@@ -148,6 +149,7 @@ console.log('===================');
         isVerified: true,
         otpCode: null,
         otpExpiry: null,
+        profileImage: null,
       });
 
       await this.userRepository.save(user);
@@ -176,7 +178,7 @@ console.log('===================');
         fullName: user.fullName,
         mobileNumber: user.mobileNumber,
         email: user.email,
-
+        profileImage: user.profileImage,
       }
     };
   }
@@ -304,6 +306,7 @@ console.log('===================');
       fullName: string;
       mobileNumber: string;
       email: string;
+      profileImage: string;
     }
   }> {
     try {
@@ -343,6 +346,7 @@ console.log('===================');
             fullName: user.fullName,
             mobileNumber: user.mobileNumber,
             email: user.email,
+            profileImage: user.profileImage,
           }
         } : {})
       };

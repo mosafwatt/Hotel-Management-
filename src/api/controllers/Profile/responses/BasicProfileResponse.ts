@@ -18,4 +18,20 @@ export class BasicProfileResponse {
 
   @ApiProperty({ example: 'active', enum: ['active', 'inactive'] })
   profile_status: 'active' | 'inactive';
+
+    constructor(
+    id: string,
+    full_name: string,
+    phone_number: string,
+    image_url: string,
+    profile_status: 'active' | 'inactive',
+    email: string,
+  ) {
+    this.id = id;
+    this.full_name = full_name;
+    this.phone_number = phone_number;
+    this.image_url = image_url
+    this.profile_status = profile_status;
 }
+}
+

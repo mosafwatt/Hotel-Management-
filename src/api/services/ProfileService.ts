@@ -60,7 +60,7 @@ export class ProfileService {
     return this.profileMapper.mapToBasicProfile(user);
   }
 
-  async uploadProfileImage(userId: string, file: Express.Multer.File): Promise<SuccessMessageResponse> {
+  async uploadProfileImage(userId: string, file: Express.Multer.File): Promise<BasicProfileResponse> {
     this.logger.debug(`Uploading profile image for user: ${userId}`);
 
     const user = await this.userRepository.findOne({ where: { id: userId } });
@@ -85,7 +85,13 @@ export class ProfileService {
       await this.userRepository.save(user);
 
       this.logger.info(`Profile image updated for user: ${userId}`);
-      return { success: true, message: 'Profile image updated successfully' };
+      return{
+        id: user.id,
+        full_name: user.fullName,
+        phone_number: user.mobileNumber,
+        image_url: user.profileImage,
+        profile_status: user.profileStatus,
+      }
     } catch (error) {
       this.logger.error('Failed to upload profile image', { userId, error: error.message });
       throw new BadRequestException(`Failed to upload profile image: ${error.message}`);

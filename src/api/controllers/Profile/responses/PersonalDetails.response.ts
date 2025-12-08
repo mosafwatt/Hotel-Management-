@@ -1,4 +1,3 @@
-// responses/PersonalDetails.response.ts
 import { ApiProperty } from '@nestjs/swagger';
 
 class PersonalDetails {

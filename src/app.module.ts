@@ -18,6 +18,7 @@ import { SecurityHstsMiddleware } from './api/middlewares/SecurityHstsMiddleware
 import { SecurityNoCacheMiddleware } from './api/middlewares/SecurityNoCacheMiddleware';
 import { ErrorHandlerMiddleware } from './api/middlewares/ErrorHandlerMiddleware';
 import { env } from './env';
+import { UploadModule } from './api/modules/UploadModule';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { env } from './env';
     BookingsModule,
     ProfileModule,
     CartModule,
+    //UploadModule,
   ],
   providers: [
     {

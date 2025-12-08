@@ -55,7 +55,7 @@ export class ProfileController {
       }),
     )
     file: Express.Multer.File,
-  ): Promise<SuccessMessageResponse> {
+  ): Promise<BasicProfileResponse> {
     return this.profileService.uploadProfileImage(req.user.id, file);
   }
 
