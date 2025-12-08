@@ -22,7 +22,7 @@ export class UserData {
   email: string;
 
   @ApiProperty({example: 'https://example.com/images/profile.jpg' })
-  profileImage: string;
+  image_url: string;
 }
 
 export class AuthResponse {
@@ -46,7 +46,7 @@ export class AuthResponse {
     fullName: string,
     mobileNumber: string,
     email: string,
-    profileImage: string = null,
+    image_url: string = null,
   ) {
     this.success = true;
     this.message = message;
@@ -59,7 +59,7 @@ export class AuthResponse {
       fullName,
       mobileNumber,
       email,
-      profileImage: profileImage || this.getDefaultProfileImage(),
+      image_url: image_url || this.getDefaultProfileImage(),
     };
   }
 
@@ -96,7 +96,7 @@ export class RefreshTokenResponse {
     if (user) {
       this.user = {
         ...user,
-        profileImage: user.profileImage
+        image_url: user.image_url
       };
     }
   }

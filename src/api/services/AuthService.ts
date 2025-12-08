@@ -117,7 +117,7 @@ console.log('===================');
       fullName: string;
       mobileNumber: string;
       email: string;
-      profileImage: string;
+      image_url: string;
     }
   }> {
     const { mobileNumber, otp } = verifyDto;
@@ -178,7 +178,7 @@ console.log('===================');
         fullName: user.fullName,
         mobileNumber: user.mobileNumber,
         email: user.email,
-        profileImage: user.profileImage,
+        image_url: user.profileImage,
       }
     };
   }
@@ -306,7 +306,7 @@ console.log('===================');
       fullName: string;
       mobileNumber: string;
       email: string;
-      profileImage: string;
+      image_url: string;
     }
   }> {
     try {
@@ -346,7 +346,7 @@ console.log('===================');
             fullName: user.fullName,
             mobileNumber: user.mobileNumber,
             email: user.email,
-            profileImage: user.profileImage,
+            image_url: user.profileImage,
           }
         } : {})
       };
