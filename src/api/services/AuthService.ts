@@ -191,6 +191,7 @@ console.log('===================');
       fullName: string;
       mobileNumber: string;
       email: string;
+      image_url: string;
     }
   }> {
     const { mobileNumber, password } = loginDto;
@@ -219,7 +220,7 @@ console.log('===================');
         fullName: user.fullName,
         mobileNumber: user.mobileNumber,
         email: user.email,
-
+        image_url: user.profileImage,
       }
     };
   }

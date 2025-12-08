@@ -81,6 +81,7 @@ export class AuthController {
       result.user.fullName,
       result.user.mobileNumber,
       result.user.email,
+      result.user.image_url
     );
   }
 
