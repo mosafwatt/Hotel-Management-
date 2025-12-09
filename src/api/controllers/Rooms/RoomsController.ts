@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers, Query, UseInterceptors, UploadedFile} from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers, Query, UseInterceptors, UploadedFile, BadRequestException} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery, ApiConsumes, ApiBody} from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { RoomService } from '../../services/RoomService';
@@ -9,7 +9,11 @@ import { UpdateRoomDto } from './requests/UpdateRoomDto';
 import { RoomSearchDto, Building, RoomType, Season, Availability, BedType } from './requests/RoomSearchDto';
 import { BuildingSearchDto, BuildingType } from '../Buildings/requests/BuildingSearchDto';
 import { RoomResponse } from './responses/RoomResponse';
-import { BuildingResponse } from '../Buildings/responses/BuildingResponse'
+import { CalendarAvailabilityResponse, AvailableRoomResponse } from './responses/CalendarAvailabilityResponse';
+import { RoomMonthlyAvailabilityItemResponse, RoomAvailabilityCheckResponse } from './responses/RoomMonthlyAvailabilityResponse';
+import { RoomAvailabilityCheckDto } from './requests/RoomMonthlyAvailabilityDto';
+import { RoomMonthlyAvailabilityResponse } from './responses/RoomMonthlyAvailabilityResponse';
+import { MonthlyFacilityAvailabilityResponse, MonthlyAvailabilityItemResponse } from './responses/MonthlyFacilityAvailabilityResponse';
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 import { RecommendedRoomsDto } from './requests/RecommendedRoomsDto';
 
@@ -213,6 +217,7 @@ export class RoomsController {
         roomName,
         room.buildingType,
         room.roomType,
+        room.bedType,
         room.maxGuests,
         room.roomCount,
         room.isAvailable,
@@ -268,58 +273,6 @@ export class RoomsController {
     return new SuccessMessageResponse('Room deleted successfully');
   }
 
-  // @Get('building-search')
-  // @ApiOperation({ summary: 'Search rooms by building with optional filters' })
-  // @ApiHeader({
-  //   name: 'Accept-Language',
-  //   description: 'Language preference (en/ar)',
-  //   required: false,
-  //   example: 'en',
-  // })
-  // @ApiQuery({ name: 'building', enum: BuildingType, required: true })
-  // @ApiQuery({ name: 'checkinDate', type: String, required: false })
-  // @ApiQuery({ name: 'checkoutDate', type: String, required: false })
-  // @ApiQuery({ name: 'persons', type: Number, required: false })
-  // @ApiResponse({
-  //   status: 200,
-  //   description: 'Building rooms retrieved successfully',
-  //   type: BuildingResponse,
-  // })
-  // async searchByBuilding(
-  //   @Query() buildingSearchDto: BuildingSearchDto,
-  //   @Headers('Accept-Language') lang: string = 'en',
-  // ): Promise<BuildingResponse> {
-  //   const buildingData = await this.roomService.searchByBuilding(buildingSearchDto);
-
-  //   // Get availability based on dates
-  //   const availability = await this.roomService.getBuildingAvailability(
-  //     buildingSearchDto.building,
-  //     buildingSearchDto.checkinDate,
-  //     buildingSearchDto.checkoutDate
-  //   );
-
-  //   return new BuildingResponse(
-  //     buildingData.id,
-  //     buildingData.descriptionEn,
-  //     buildingData.descriptionAr,
-  //     buildingData.priceSar,
-  //     buildingData.priceUsd,
-  //     buildingData.currencySarAr,
-  //     buildingData.currencySarEn,
-  //     buildingData.currencyUSDAr,
-  //     buildingData.currencyUSDEn,
-  //     buildingData.image,
-  //     buildingData.badge,
-  //     buildingData.offerKindEn,
-  //     buildingData.offerKindAr,
-  //     buildingData.packagesEn,
-  //     buildingData.packagesAr,
-  //     buildingData.buildingType,
-  //     availability.totalRooms,
-  //     availability.availableRooms,
-  //   );
-  // }
-
   @Get('recommended')
   @ApiOperation({ summary: 'Get recommended rooms with similar amenities' })
   @ApiHeader({
@@ -351,8 +304,6 @@ export class RoomsController {
     const rooms = await this.roomService.getRecommendedRooms(recommendedDto);
     return rooms.map(room => this.mapRoomToResponse(room, lang, currencyHeader));
   }
-
-
 
   @Get(':id/similar-rooms')
   @ApiOperation({ summary: 'Get rooms with similar amenities to specific room' })
@@ -431,6 +382,7 @@ export class RoomsController {
       name,
       room.buildingType,
       room.roomType,
+      room.bedType,
       room.maxGuests,
       room.roomCount,
       room.isAvailable,
@@ -522,6 +474,328 @@ export class RoomsController {
       month
     );
   }
+@Get('calendar/availability')
+@ApiOperation({
+  summary: 'Get available rooms for selected months with optional facility filters',
+  description: 'Get rooms available for 1 or more consecutive months (up to 12). Optionally filter by facilities.'
+})
+@ApiHeader({
+  name: 'Accept-Language',
+  description: 'Language preference (en/ar)',
+  required: false,
+  example: 'en',
+})
+@ApiHeader({
+  name: 'Currency',
+  description: 'Currency preference (SAR/USD)',
+  required: false,
+  example: 'SAR',
+})
+@ApiQuery({
+  name: 'building',
+  enum: BuildingType,
+  required: true,
+  description: 'Building type (el_souq or garden)'
+})
+@ApiQuery({
+  name: 'selectedMonths',
+  type: String,
+  required: true,
+  description: 'Comma-separated list of consecutive months in YYYY-MM format (1-12 months)',
+  example: '2025-01,2025-02,2025-03'
+})
+@ApiQuery({
+  name: 'facilities',
+  type: String,
+  required: false,
+  description: 'Optional comma-separated list of facility IDs to filter rooms',
+  example: 'facility-1-uuid,facility-2-uuid'
+})
+@ApiResponse({
+  status: 200,
+  description: 'Available rooms retrieved successfully',
+  type: CalendarAvailabilityResponse,
+})
+@ApiResponse({
+  status: 400,
+  description: 'Invalid months format or non-consecutive months'
+})
+async getCalendarAvailability(
+  @Query('building') building: BuildingType,
+  @Query('selectedMonths') selectedMonthsParam: string,
+  @Query('facilities') facilitiesParam?: string,
+  @Headers('Accept-Language') lang: string = 'en',
+  @Headers('Currency') currency: string = 'SAR',
+): Promise<CalendarAvailabilityResponse> {
+  // Parse selected months from comma-separated string
+  const selectedMonths = selectedMonthsParam
+    .split(',')
+    .map(m => m.trim())
+    .filter(m => m.length > 0);
 
+  if (selectedMonths.length === 0) {
+    throw new BadRequestException('No months specified');
+  }
+
+  // Parse facilities from comma-separated string if provided
+  const facilities = facilitiesParam ?
+    facilitiesParam.split(',').map(f => f.trim()).filter(f => f.length > 0) :
+    undefined;
+
+  // Get availability from service
+  const availability = await this.availabilityService.getCalendarAvailability(
+    building,
+    selectedMonths,
+    facilities,
+    lang,
+    currency
+  );
+
+  // Map available rooms to response format
+  const availableRooms = availability.availableRooms.map(room =>
+    new AvailableRoomResponse(
+      room.id,
+      room.name,
+      room.nameAr,
+      room.roomType,
+      room.bedType,
+      room.maxGuests,
+      room.price,
+      room.currency,
+      room.image,
+      room.facilities
+    )
+  );
+
+  return new CalendarAvailabilityResponse(
+    availability.building,
+    availability.selectedMonths,
+    availability.totalRooms,
+    availability.availableRooms.length,
+    availableRooms,
+    availability.availabilityPercentage,
+    availability.periodInfo,
+    { facilities: facilities || [] }
+  );
+}
+
+// src/controllers/Rooms.controller.ts (add these methods)
+
+@Get('availability/monthly-by-facilities')
+@ApiOperation({
+  summary: 'Get monthly room availability count based on selected facilities',
+  description: 'Returns how many rooms are available each month for rooms that have ALL selected facilities'
+})
+@ApiHeader({
+  name: 'Accept-Language',
+  description: 'Language preference (en/ar)',
+  required: false,
+  example: 'en',
+})
+@ApiQuery({
+  name: 'building',
+  enum: BuildingType,
+  required: true,
+  description: 'Building type'
+})
+@ApiQuery({
+  name: 'facilities',
+  type: String,
+  required: false,
+  description: 'Comma-separated list of facility IDs'
+})
+@ApiQuery({
+  name: 'year',
+  type: Number,
+  required: false,
+  description: 'Year to check (defaults to current year)'
+})
+@ApiResponse({
+  status: 200,
+  description: 'Monthly availability retrieved successfully',
+  type: MonthlyFacilityAvailabilityResponse,
+})
+async getMonthlyAvailabilityByFacilities(
+  @Query('building') building: BuildingType,
+  @Query('facilities') facilitiesParam?: string,
+  @Query('year') year?: number,
+  @Headers('Accept-Language') lang: string = 'en',
+): Promise<MonthlyFacilityAvailabilityResponse> {
+  // Parse facilities from comma-separated string
+  const facilities = facilitiesParam ?
+    facilitiesParam.split(',').map(f => f.trim()).filter(f => f.length > 0) :
+    undefined;
+
+  const availability = await this.availabilityService.getMonthlyAvailabilityByFacilities(
+    building,
+    facilities,
+    year,
+    lang
+  );
+
+  // Map to response format
+  const monthlyAvailability = availability.monthlyAvailability.map(item =>
+    new MonthlyAvailabilityItemResponse(
+      item.month,
+      item.monthName,
+      item.monthNameAr,
+      item.availableRoomsCount,
+      item.totalRoomsCount,
+      item.hasAvailability
+    )
+  );
+
+  return new MonthlyFacilityAvailabilityResponse(
+    availability.building,
+    availability.year,
+    availability.facilities,
+    monthlyAvailability,
+    availability.summary
+  );
+}
+
+@Get('availability/rooms-with-facilities')
+@ApiOperation({
+  summary: 'Get rooms with specific facilities for a month',
+  description: 'Returns actual room details for rooms with selected facilities in a specific month'
+})
+@ApiHeader({
+  name: 'Accept-Language',
+  description: 'Language preference (en/ar)',
+  required: false,
+  example: 'en',
+})
+@ApiHeader({
+  name: 'Currency',
+  description: 'Currency preference (SAR/USD)',
+  required: false,
+  example: 'SAR',
+})
+@ApiQuery({
+  name: 'building',
+  enum: BuildingType,
+  required: true,
+})
+@ApiQuery({
+  name: 'month',
+  type: String,
+  required: true,
+  description: 'Month in YYYY-MM format'
+})
+@ApiQuery({
+  name: 'facilities',
+  type: String,
+  required: false,
+  description: 'Comma-separated list of facility IDs'
+})
+@ApiResponse({
+  status: 200,
+  description: 'Rooms retrieved successfully',
+})
+async getRoomsWithFacilities(
+  @Query('building') building: BuildingType,
+  @Query('month') month: string,
+  @Query('facilities') facilitiesParam?: string,
+  @Headers('Accept-Language') lang: string = 'en',
+  @Headers('Currency') currency: string = 'SAR',
+): Promise<any> {
+  const facilities = facilitiesParam ?
+    facilitiesParam.split(',').map(f => f.trim()).filter(f => f.length > 0) :
+    undefined;
+
+  return await this.availabilityService.getRoomsWithFacilitiesForMonth(
+    building,
+    month,
+    facilities,
+    lang,
+    currency
+  );
+}
+
+@Get(':id/availability/monthly')
+@ApiOperation({
+  summary: 'Get monthly availability for a specific room',
+  description: 'Returns availability for each month of a year for a specific room'
+})
+@ApiQuery({
+  name: 'year',
+  type: Number,
+  required: true,
+  description: 'Year to check (current year or next year only)'
+})
+@ApiResponse({
+  status: 200,
+  description: 'Room monthly availability retrieved successfully',
+  type: RoomMonthlyAvailabilityResponse,
+})
+@ApiResponse({
+  status: 404,
+  description: 'Room not found'
+})
+async getRoomMonthlyAvailability(
+  @Param('id') roomId: string,
+  @Query('year') year: number,
+): Promise<RoomMonthlyAvailabilityResponse> {
+  const availability = await this.availabilityService.getRoomMonthlyAvailability(roomId, year);
+
+  // Map to response format
+  const monthlyAvailability = availability.monthlyAvailability.map(item =>
+    new RoomMonthlyAvailabilityItemResponse(
+      item.month,
+      item.monthName,
+      item.monthNameAr,
+      item.isAvailable,
+      item.totalBookingsInMonth,
+      item.maxAllowedBookings,
+      item.fullyBooked,
+      item.bookingDetails
+    )
+  );
+
+  return new RoomMonthlyAvailabilityResponse(
+    availability.roomId,
+    availability.roomName,
+    availability.roomNameAr,
+    availability.buildingType,
+    availability.year,
+    monthlyAvailability,
+    availability.summary
+  );
+}
+
+@Post('availability/check-months')
+@ApiOperation({
+  summary: 'Check if a room is available for specific months',
+  description: 'Check availability for multiple months at once'
+})
+@ApiBody({ type: RoomAvailabilityCheckDto })
+@ApiResponse({
+  status: 200,
+  description: 'Availability check completed',
+  type: RoomAvailabilityCheckResponse,
+})
+async checkRoomAvailabilityForMonths(
+  @Body() checkDto: RoomAvailabilityCheckDto,
+): Promise<RoomAvailabilityCheckResponse> {
+  // Parse months from comma-separated string
+  const months = checkDto.months
+    .split(',')
+    .map(m => m.trim())
+    .filter(m => m.length > 0);
+
+  const result = await this.availabilityService.checkRoomAvailabilityForMonths(
+    checkDto.roomId,
+    months
+  );
+
+  return new RoomAvailabilityCheckResponse(
+    result.roomId,
+    result.roomName,
+    result.roomNameAr,
+    result.isAvailableForAllMonths,
+    result.monthlyChecks,
+    result.recommendations
+  );
+}
 
 }

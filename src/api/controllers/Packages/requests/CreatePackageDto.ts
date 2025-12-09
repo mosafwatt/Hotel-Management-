@@ -1,5 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNumber, IsOptional, IsBoolean, Min, IsArray } from 'class-validator';
+import { IsString, IsNumber, IsOptional, IsBoolean, Min, IsArray, IsEnum } from 'class-validator';
+
+export enum BedType {
+  SINGLE_BED = 'single_bed',
+  TWIN_BEDS = 'twin_beds',
+  QUEEN_BED = 'queen_bed',
+  KING_BED = 'king_bed',
+  EXTRA_BED = 'extra_bed',
+  SOFA_BED = 'sofa_bed',
+  BUNK_BED = 'bunk_bed'
+}
 
 export class CreatePackageDto {
   @ApiProperty({ example: 'el_souq', required: false })
@@ -63,6 +73,16 @@ export class CreatePackageDto {
   @IsOptional()
   @IsString()
   image?: string;
+
+    @ApiProperty({
+    enum: BedType,
+    required: false,
+    description: 'Bed types: single_bed, twin_beds, queen_bed, king_bed, extra_bed, sofa_bed, bunk_bed'
+  })
+  @IsOptional()
+  @IsEnum(BedType)
+  bedType?: BedType;
+
 
   @ApiProperty({ example: 'Best Value', required: false })
   @IsOptional()

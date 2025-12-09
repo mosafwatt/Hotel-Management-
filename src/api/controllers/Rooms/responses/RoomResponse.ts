@@ -1,3 +1,4 @@
+// In your responses/RoomResponse.ts file
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RoomResponse {
@@ -8,10 +9,13 @@ export class RoomResponse {
   name: string;
 
   @ApiProperty()
-  building: string;
+  buildingType: string;
 
   @ApiProperty()
   roomType: string;
+
+  @ApiProperty()
+  bedType: string;
 
   @ApiProperty()
   maxGuests: number;
@@ -26,7 +30,7 @@ export class RoomResponse {
   season: string;
 
   @ApiProperty()
-  pricePerNight: number;
+  price: number;
 
   @ApiProperty()
   currency: string;
@@ -46,13 +50,14 @@ export class RoomResponse {
   constructor(
     id: string,
     name: string,
-    building: string,
+    buildingType: string,
     roomType: string,
+    bedType: string,
     maxGuests: number,
     roomCount: number,
     isAvailable: boolean,
     season: string,
-    pricePerNight: number,
+    price: number,
     currency: string,
     mainImage: string,
     showScreen: boolean,
@@ -61,13 +66,14 @@ export class RoomResponse {
   ) {
     this.id = id;
     this.name = name;
-    this.building = building;
+    this.buildingType = buildingType;
     this.roomType = roomType;
+    this.bedType = bedType; // Initialize this field
+    this.maxGuests = maxGuests;
     this.roomCount = roomCount;
     this.isAvailable = isAvailable;
-    this.maxGuests = maxGuests;
     this.season = season;
-    this.pricePerNight = pricePerNight;
+    this.price = price;
     this.currency = currency;
     this.mainImage = mainImage;
     this.showScreen = showScreen;

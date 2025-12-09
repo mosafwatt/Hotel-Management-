@@ -25,6 +25,9 @@ export class PackageResponse {
   @ApiProperty({ required: false })
   packages?: string;
 
+  @ApiProperty({ required: false })
+  bedType?: string;
+
   constructor(
     id: string,
     description: string,
@@ -34,6 +37,7 @@ export class PackageResponse {
     badge: string,
     offerKind?: string,
     packages?: string,
+    bedType?: string,
   ) {
     this.id = id;
     this.description = description;
@@ -43,5 +47,6 @@ export class PackageResponse {
     this.badge = badge;
     this.offerKind = offerKind;
     this.packages = packages;
+    this.bedType = bedType;
   }
 }

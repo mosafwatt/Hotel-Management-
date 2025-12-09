@@ -15,6 +15,14 @@ export class Package {
   @Column({ name: 'name_ar', type: 'varchar', length: 255, nullable: true })
   nameAr: string;
 
+    @Column({
+    name: 'bed_type',
+    type: 'enum',
+    enum: ['single_bed', 'twin_beds', 'queen_bed', 'king_bed', 'extra_bed', 'sofa_bed', 'bunk_bed'],
+    nullable: true
+  })
+  bedType: 'single_bed' | 'twin_beds' | 'queen_bed' | 'king_bed' | 'extra_bed' | 'sofa_bed' | 'bunk_bed';
+
   @Column({ name: 'description_en', type: 'varchar', length: 500 })
   descriptionEn: string;
 

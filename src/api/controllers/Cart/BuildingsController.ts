@@ -2,8 +2,8 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery, ApiConsumes, ApiBody} from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { BuildingService } from '../../services/BuildingService';
-import { BuildingSearchDto, CreateBuildingDto, UpdateBuildingDto, BuildingType } from './requests/BuildingSearchDto';
-import { BuildingResponse } from './responses/BuildingResponse';
+import { BuildingSearchDto, CreateBuildingDto, UpdateBuildingDto, BuildingType } from '../Buildings/requests/BuildingSearchDto';
+import { BuildingResponse } from '../Buildings/responses/BuildingResponse';
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 import { CURRENCIES, Language } from '@/utils/constants/currencies.constants';
 

@@ -8,6 +8,7 @@ import { CreatePackageDto } from '../controllers/Packages/requests/CreatePackage
 import { UpdatePackageDto } from '../controllers/Packages/requests/UpdatePackageDto';
 import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesProvider';
 import { Logger } from '../../lib/logger';
+import { BedType } from '../controllers/Rooms/requests/CreateRoomDto';
 
 @Injectable()
 export class PackageService {
@@ -58,6 +59,7 @@ constructor(
       buildingType: createPackageDto.buildingType,
       nameEn: createPackageDto.nameEn,
       nameAr: createPackageDto.nameAr,
+      BedType: createPackageDto.bedType,
       descriptionEn: createPackageDto.descriptionEn,
       descriptionAr: createPackageDto.descriptionAr,
       priceSar: createPackageDto.priceSar,
