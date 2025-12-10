@@ -1,4 +1,3 @@
-// In your responses/RoomResponse.ts file
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RoomResponse {

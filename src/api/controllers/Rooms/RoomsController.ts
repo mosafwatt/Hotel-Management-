@@ -1,8 +1,11 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers, Query, UseInterceptors, UploadedFile, BadRequestException} from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery, ApiConsumes, ApiBody} from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus, Headers, Request, UseGuards, Query, UseInterceptors, UploadedFile, BadRequestException} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery, ApiConsumes, ApiBody,ApiBearerAuth } from '@nestjs/swagger';
+import { ValidationPipe, UsePipes } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { RoomService } from '../../services/RoomService';
 import { AvailabilityService } from '../../services/AvailabilityService'
+import { NotificationService } from '../../services/NotificationService';
 import { Rooms } from '../../models/Room.entity';
 import { CreateRoomDto } from './requests/CreateRoomDto';
 import { UpdateRoomDto } from './requests/UpdateRoomDto';
@@ -16,12 +19,15 @@ import { RoomMonthlyAvailabilityResponse } from './responses/RoomMonthlyAvailabi
 import { MonthlyFacilityAvailabilityResponse, MonthlyAvailabilityItemResponse } from './responses/MonthlyFacilityAvailabilityResponse';
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 import { RecommendedRoomsDto } from './requests/RecommendedRoomsDto';
+import { JwtAuthGuard } from '../../middlewares/AuthGuard';
+
 
 @ApiTags('Rooms')
 @Controller('rooms')
 export class RoomsController {
   constructor(
     private readonly roomService: RoomService,
+    private readonly notificationService: NotificationService,
   private readonly availabilityService: AvailabilityService) {}
 
   @Post()
@@ -46,23 +52,30 @@ export class RoomsController {
     return this.mapRoomToResponse(room, 'en', 'SAR');
   }
 
-  @Patch(':id')
-  @UseInterceptors(FileInterceptor('image'))
-  @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Update a room' })
-  @ApiBody({description: 'Update room with optional image upload', type: UpdateRoomDto,})
-  async update(
-    @Param('id') id: string,
-    @Body() updateRoomDto: UpdateRoomDto,
-    @UploadedFile() imageFile?: Express.Multer.File,
-  ): Promise<RoomResponse> {
-    if (imageFile) {
-      updateRoomDto.image = `data:${imageFile.mimetype};base64,${imageFile.buffer.toString('base64')}`;
-    }
+ @Patch(':id')
+@UseInterceptors(FileInterceptor('image'))
+@ApiConsumes('multipart/form-data')
+@ApiOperation({ summary: 'Update a room' })
+@ApiBody({ description: 'Update room with optional image upload', type: UpdateRoomDto })
+async update(
+  @Param('id') id: string,
+  @Body() rawBody: any,                         // ← let Multer do its thing
+  @UploadedFile() imageFile?: Express.Multer.File,
+): Promise<RoomResponse> {
+  // THIS IS THE MAGIC LINE
+  const updateRoomDto = plainToInstance(UpdateRoomDto, rawBody, {
+    excludeExtraneousValues: false,
+    exposeUnsetFields: false,
+  });
 
-    const room = await this.roomService.update(id, updateRoomDto);
-    return this.mapRoomToResponse(room, 'en', 'SAR');
+  // Now your @Transform() decorators have run → booleans are correct
+  if (imageFile) {
+    updateRoomDto.image = `data:${imageFile.mimetype};base64,${imageFile.buffer.toString('base64')}`;
   }
+
+  const room = await this.roomService.update(id, updateRoomDto);
+  return this.mapRoomToResponse(room, 'en', 'SAR');
+}
 
   @Get('search')
   @ApiOperation({ summary: 'Search rooms with filters' })
@@ -797,5 +810,21 @@ async checkRoomAvailabilityForMonths(
     result.recommendations
   );
 }
+@Post(':id/notify-me')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
+@ApiOperation({ summary: 'Request notification when room becomes available' })
+@UseGuards(JwtAuthGuard)
+async requestAvailabilityNotification(
+  @Param('id') roomId: string,
+  @Request() req,
+  @Body() body: { expectedDate?: string }
+): Promise<SuccessMessageResponse> {
+  const userId = req.user.id;
+  const expectedDate = body.expectedDate ? new Date(body.expectedDate) : undefined;
 
+  await this.notificationService.addRoomNotification(userId, roomId, expectedDate);
+
+  return new SuccessMessageResponse('You will be notified when this room becomes available');
+}
 }

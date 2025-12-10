@@ -12,6 +12,8 @@ import { Facility } from '../models/Facilities.entity';
 import { FacilityOption } from '../models/FacilityOption.entity';
 import { Booking } from '../models/Booking.entity';
 import { FacilityMapper } from '../services/mappers/FacilityMapper';
+import { NotificationService } from '../services/NotificationService';
+import { NotificationsModule } from './NotificationsModule';
 
 
 @Module({
@@ -24,7 +26,7 @@ import { FacilityMapper } from '../services/mappers/FacilityMapper';
       FacilityOption,
 
     ]),
-
+    NotificationsModule,
   ],
   controllers: [RoomsController],
   providers: [

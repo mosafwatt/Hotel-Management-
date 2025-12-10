@@ -13,6 +13,7 @@ import { Package } from './api/models/Package.entity';
 import { env } from './env';
 import * as dotenv from 'dotenv';
 import { Cart } from './api/models/Cart.entity';
+import { RoomAvailabilityNotification } from './api/models/RoomAvailabilityNotification.entity';
 
 dotenv.config();
 
@@ -37,24 +38,26 @@ export const AppDataSource = new DataSource({
     BookingPreferences,
     Booking,
     Cart,
-    FacilityOption
+    FacilityOption,
+    RoomAvailabilityNotification
    ],
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
 
-  ssl: isSSLRequired
-    ? {
-        rejectUnauthorized: false,
-      }
-    : false,
+  // ssl: isSSLRequired
+  //   ? {
+  //       rejectUnauthorized: false,
+  //     }
+  //   : false,
 
-  extra: isSSLRequired
-    ? {
-        ssl: {
-          require: true,
-          rejectUnauthorized: false,
-        },
-      }
-    : {},
-});
+  // extra: isSSLRequired
+  //   ? {
+  //       ssl: {
+  //         require: true,
+  //         rejectUnauthorized: false,
+  //       },
+  //     }
+  //   : {},
+}
+);
 

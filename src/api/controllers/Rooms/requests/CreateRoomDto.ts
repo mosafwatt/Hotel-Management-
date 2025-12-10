@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsNumber, IsBoolean, IsOptional, IsEnum, IsArray, Min, Max } from 'class-validator';
-
+import { Transform } from 'class-transformer';
 
 export enum BedType {
   SINGLE_BED = 'single_bed',
@@ -55,9 +55,15 @@ export class CreateRoomDto {
   @Min(1)
   roomCount: number;
 
-  @ApiProperty({ example: true })
+  @ApiProperty({ required: false, default: true })
+  @IsOptional()
   @IsBoolean()
-  isAvailable: boolean;
+  @Transform(({ value }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return value; // Let class-validator handle invalid values
+  })
+  isAvailable?: boolean;
 
   @ApiProperty({ example: 'medium' })
   @IsString()
@@ -100,20 +106,35 @@ export class CreateRoomDto {
   })
   image?: string;
 
-  @ApiProperty({ example: false, required: false })
+
+  @ApiProperty({ required: false, default: false })
   @IsOptional()
   @IsBoolean()
+  @Transform(({ value }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return value;
+  })
   showDosh?: boolean;
 
-  @ApiProperty({ example: false, required: false })
+  @ApiProperty({ required: false, default: false })
   @IsOptional()
   @IsBoolean()
+  @Transform(({ value }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return value;
+  })
   showScreen?: boolean;
 
-  @ApiProperty({ example: true, required: false })
+  @ApiProperty({ required: false, default: false })
   @IsOptional()
   @IsBoolean()
+  @Transform(({ value }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return value;
+  })
   showWifi?: boolean;
-
 
 }
