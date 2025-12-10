@@ -41,9 +41,13 @@ export class RoomsController {
     type: RoomResponse,
   })
   async create(
-    @Body() createRoomDto: CreateRoomDto,
+    @Body()  rawBody: any,
     @UploadedFile() imageFile?: Express.Multer.File,
   ): Promise<RoomResponse> {
+      const createRoomDto = plainToInstance(CreateRoomDto, rawBody, {
+        excludeExtraneousValues: false,
+        exposeUnsetFields: false,
+      });
     if (imageFile) {
       createRoomDto.image = `data:${imageFile.mimetype};base64,${imageFile.buffer.toString('base64')}`;
     }
@@ -59,16 +63,14 @@ export class RoomsController {
 @ApiBody({ description: 'Update room with optional image upload', type: UpdateRoomDto })
 async update(
   @Param('id') id: string,
-  @Body() rawBody: any,                         // ← let Multer do its thing
+  @Body() rawBody: any,
   @UploadedFile() imageFile?: Express.Multer.File,
 ): Promise<RoomResponse> {
-  // THIS IS THE MAGIC LINE
   const updateRoomDto = plainToInstance(UpdateRoomDto, rawBody, {
     excludeExtraneousValues: false,
     exposeUnsetFields: false,
   });
 
-  // Now your @Transform() decorators have run → booleans are correct
   if (imageFile) {
     updateRoomDto.image = `data:${imageFile.mimetype};base64,${imageFile.buffer.toString('base64')}`;
   }

@@ -58,11 +58,7 @@ export class CreateRoomDto {
   @ApiProperty({ required: false, default: true })
   @IsOptional()
   @IsBoolean()
-  @Transform(({ value }) => {
-    if (value === 'true' || value === true) return true;
-    if (value === 'false' || value === false) return false;
-    return value; // Let class-validator handle invalid values
-  })
+  @Transform(({ value }) => value === 'true' || value === true || value === '1' || value === 1)
   isAvailable?: boolean;
 
   @ApiProperty({ example: 'medium' })
@@ -110,31 +106,19 @@ export class CreateRoomDto {
   @ApiProperty({ required: false, default: false })
   @IsOptional()
   @IsBoolean()
-  @Transform(({ value }) => {
-    if (value === 'true' || value === true) return true;
-    if (value === 'false' || value === false) return false;
-    return value;
-  })
+  @Transform(({ value }) => value === 'true' || value === true || value === '1' || value === 1)
   showDosh?: boolean;
 
   @ApiProperty({ required: false, default: false })
   @IsOptional()
   @IsBoolean()
-  @Transform(({ value }) => {
-    if (value === 'true' || value === true) return true;
-    if (value === 'false' || value === false) return false;
-    return value;
-  })
+  @Transform(({ value }) => value === 'true' || value === true || value === '1' || value === 1)
   showScreen?: boolean;
 
   @ApiProperty({ required: false, default: false })
   @IsOptional()
   @IsBoolean()
-  @Transform(({ value }) => {
-    if (value === 'true' || value === true) return true;
-    if (value === 'false' || value === false) return false;
-    return value;
-  })
+  @Transform(({ value }) => value === 'true' || value === true || value === '1' || value === 1)
   showWifi?: boolean;
 
 }
