@@ -28,7 +28,9 @@ export const AppDataSource = new DataSource({
   database: env.db.database,
   synchronize: env.db.synchronize,
   logging: env.db.logging,
-  entities: [User, RefreshToken,
+  entities: [
+    User,
+    RefreshToken,
     Rooms,
     Package,
     Building,
@@ -40,24 +42,23 @@ export const AppDataSource = new DataSource({
     Cart,
     FacilityOption,
     RoomAvailabilityNotification
-   ],
+  ],
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
 
-  // ssl: isSSLRequired
-  //   ? {
-  //       rejectUnauthorized: false,
-  //     }
-  //   : false,
+  ssl: isSSLRequired
+    ? {
+        rejectUnauthorized: false,
+      }
+    : false,
 
-  // extra: isSSLRequired
-  //   ? {
-  //       ssl: {
-  //         require: true,
-  //         rejectUnauthorized: false,
-  //       },
-  //     }
-  //   : {},
-}
-);
+  extra: isSSLRequired
+    ? {
+        ssl: {
+          require: true,
+          rejectUnauthorized: false,
+        },
+      }
+    : {},
+});
 
