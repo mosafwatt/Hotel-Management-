@@ -37,7 +37,7 @@ export class AuthService {
   }
 
   async register(registerDto: RegisterDto): Promise<{ message: string }> {
-    const { email, password, fullName, mobileNumber } = registerDto;
+    const { email, password, fullName, mobileNumber, passportNumber } = registerDto;
 
     // Check if user already exists in database (verified users)
     const existingUser = await this.userRepository.findOne({
@@ -51,6 +51,9 @@ export class AuthService {
       if (existingUser.mobileNumber === mobileNumber) {
         throw new ConflictException('Mobile number already exists');
       }
+    }
+    if(existingUser.passportId === passportNumber) {
+      throw new ConflictException('Passport number already exists');
     }
 
     // Check if unverified registration already in progress
@@ -68,10 +71,10 @@ export class AuthService {
     // Generate OTP
     const otpCode = generateOTP(6);
     const otpExpiry = new Date(Date.now() + env.otp.expiryMinutes * 60 * 1000);
-console.log('===================');
-console.log(`OTP for ${mobileNumber}: ${otpCode}`);
-console.log(`Expires at: ${otpExpiry.toISOString()}`);
-console.log('===================');
+    console.log('===================');
+    console.log(`OTP for ${mobileNumber}: ${otpCode}`);
+    console.log(`Expires at: ${otpExpiry.toISOString()}`);
+    console.log('===================');
     // Store in Redis
     try {
       await this.redisProvider.storeTempUser(mobileNumber, {

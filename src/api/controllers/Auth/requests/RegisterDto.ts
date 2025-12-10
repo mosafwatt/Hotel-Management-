@@ -31,5 +31,10 @@ export class RegisterDto {
         message: 'Mobile number must be in format +20XXXXXXXXXX (Egyptian number with country code)'
     })
     mobileNumber!: string;
+    
+    @ApiProperty({ example: 'A1234567' })
+    @IsString()
+    @IsNotEmpty({ message: 'Passport number is required' })
+    passportNumber?: string;
 
 }
