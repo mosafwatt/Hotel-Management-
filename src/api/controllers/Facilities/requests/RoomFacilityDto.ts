@@ -1,8 +1,5 @@
-// src/controllers/Rooms/requests/RoomFacilityDto.ts
-
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsNotEmpty, IsArray, IsOptional, ArrayNotEmpty } from 'class-validator';
-import { Type } from 'class-transformer';
 
 export class AddFacilitiesToRoomDto {
   @ApiProperty({

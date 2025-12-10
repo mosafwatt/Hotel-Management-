@@ -2,10 +2,10 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiQuery, ApiConsumes, ApiBody} from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { BuildingService } from '../../services/BuildingService';
-import { BuildingSearchDto, CreateBuildingDto, UpdateBuildingDto, BuildingType } from '../Buildings/requests/BuildingSearchDto';
-import { BuildingResponse } from '../Buildings/responses/BuildingResponse';
+import { BuildingSearchDto, CreateBuildingDto, UpdateBuildingDto, BuildingType } from './requests/BuildingSearchDto';
+import { BuildingResponse } from './responses/BuildingResponse';
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
-import { CURRENCIES, Language } from '@/utils/constants/currencies.constants';
+import { CURRENCIES, Language } from '@/common/constants/currencies.constants';
 
 @ApiTags('Buildings')
 @Controller('buildings')
@@ -160,34 +160,22 @@ async searchByBuilding(
 ): Promise<BuildingResponse> {
   const buildingData = await this.buildingService.searchByBuilding(buildingSearchDto);
 
-  // Get availability based on dates
-  const availability = await this.buildingService.getBuildingAvailability(
-    buildingSearchDto.building,
-    buildingSearchDto.checkinDate,
-    buildingSearchDto.checkoutDate
-  );
-
-  // Use the same mapping method as your other endpoints
   return this.mapBuildingToResponse({
     ...buildingData,
-    rooms: [], // Add empty rooms array since you're calculating availability separately
+    rooms: [],
   }, lang);
 }
 
 private mapBuildingToResponse(building: any, lang: string = 'en'): BuildingResponse {
-// Validate language input
   const language: Language = (lang === 'ar' || lang === 'en') ? lang : 'en';
 
-  // Select language-specific values
   const description = language === 'ar' ? building.descriptionAr : building.descriptionEn;
   const offerKind = language === 'ar' ? building.offerKindAr : building.offerKindEn;
   const packages = language === 'ar' ? building.packagesAr : building.packagesEn;
 
-  // Get currency values from constants
   const currencySar = CURRENCIES.SAR[language];
   const currencyUSD = CURRENCIES.USD[language];
 
-  // Calculate room stats
   const totalRooms = building.rooms?.length || 0;
   const availableRooms = building.rooms?.filter(room => room.isAvailable).length || 0;
 

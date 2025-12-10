@@ -13,7 +13,7 @@ import { CompleteCustomerProfileResponse } from '../controllers/Profile/response
 import { PaymentInformationResponse } from '../controllers/Profile/responses/PaymentInformation.response';
 import { ReservationPreferencesResponse } from '../controllers/Profile/responses/ReservationPreferences.response';
 import { PersonalDetailsResponse } from '../controllers/Profile/responses/PersonalDetails.response';
-import { SuccessMessageResponse } from '../../utils/SuccessMessageResponse';
+import { SuccessMessageResponse } from '../controllers/responses/SuccessMessageResponse';
 import { PaymentHistoryResponse, StaySummary } from '../controllers/Profile/responses/PaymentHistory.response';
 import { UpdatePersonalDetailsDto } from '../controllers/Profile/requests/PersonalDetails.dto';
 import { UpdatePaymentInformationDto } from '../controllers/Profile/requests/PaymentInformation.dto';

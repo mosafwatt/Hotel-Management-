@@ -8,91 +8,70 @@ import { CreatePackageDto } from '../controllers/Packages/requests/CreatePackage
 import { UpdatePackageDto } from '../controllers/Packages/requests/UpdatePackageDto';
 import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesProvider';
 import { Logger } from '../../lib/logger';
-import { BedType } from '../controllers/Rooms/requests/CreateRoomDto';
+import { ImageHelper } from '../../common/helpers/image.helper';
 
 @Injectable()
 export class PackageService {
   private logger: Logger;
 
-constructor(
-  @InjectRepository(Package)
-  private packageRepository: Repository<Package>,
+  constructor(
+    @InjectRepository(Package) private packageRepository: Repository<Package>,
+    @InjectRepository(Building) private buildingRepository: Repository<Building>,
+    @InjectRepository(Facility) private facilityRepository: Repository<Facility>,
+    private digitalOceanSpacesProvider: DigitalOceanSpacesProvider
+  ) {
+    this.logger = new Logger('PackageService');
+  }
 
-  @InjectRepository(Building)
-  private buildingRepository: Repository<Building>,
-
-  @InjectRepository(Facility)
-  private facilityRepository: Repository<Facility>,
-
-  private digitalOceanSpacesProvider: DigitalOceanSpacesProvider,
-) {
-  this.logger = new Logger('PackageService');
-}
-
-
-
+  // ============ CRUD Operations ============
   async create(createPackageDto: CreatePackageDto): Promise<Package> {
-    // Check if building exists if buildingType is provided
-    let building = null;
-    if (createPackageDto.buildingType) {
-      building = await this.buildingRepository.findOne({
-        where: { type: createPackageDto.buildingType, isActive: true }
-      });
+    const building = await this.validateBuilding(createPackageDto.buildingType);
+    const folder = createPackageDto.buildingType
+      ? `packages/${createPackageDto.buildingType}`
+      : 'packages';
+    const image = await ImageHelper.uploadIfNeeded(
+      createPackageDto.image,
+      folder,
+      this.digitalOceanSpacesProvider
+    );
 
-      if (!building) {
-        throw new BadRequestException(`Building with type "${createPackageDto.buildingType}" not found`);
-      }
-    }
-
-    // Handle image upload - uploadBase64Image returns string directly
-    let image = createPackageDto.image;
-    if (createPackageDto.image && createPackageDto.image.startsWith('data:')) {
-      const folder = createPackageDto.buildingType ? `packages/${createPackageDto.buildingType}` : 'packages';
-      image = await this.digitalOceanSpacesProvider.uploadBase64Image(
-        createPackageDto.image,
-        folder
-      );
-    }
-
-    // Create package object with only Package entity properties
-    const packageData = {
-      buildingType: createPackageDto.buildingType,
-      nameEn: createPackageDto.nameEn,
-      nameAr: createPackageDto.nameAr,
-      BedType: createPackageDto.bedType,
-      descriptionEn: createPackageDto.descriptionEn,
-      descriptionAr: createPackageDto.descriptionAr,
-      priceSar: createPackageDto.priceSar,
-      priceUsd: createPackageDto.priceUsd,
-      currencySarAr: createPackageDto.currencySarAr || 'ر.س',
-      currencySarEn: createPackageDto.currencySarEn || 'SAR',
-      currencyUSDAr: createPackageDto.currencyUSDAr || 'دولار',
-      currencyUSDEn: createPackageDto.currencyUSDEn || 'USD',
-      image: image,
-      badge: createPackageDto.badge,
-      offerKindEn: createPackageDto.offerKindEn,
-      offerKindAr: createPackageDto.offerKindAr,
-      packagesEn: createPackageDto.packagesEn,
-      packagesAr: createPackageDto.packagesAr,
-      durationMonths: createPackageDto.durationMonths,
-      building: building,
-    };
-
+    const packageData = this.preparePackageData(createPackageDto, image, building);
     const pkg = this.packageRepository.create(packageData);
-
-    // // Add facilities if provided
-    // if (createPackageDto.facilityIds && createPackageDto.facilityIds.length > 0) {
-    //   const facilities = await this.facilityRepository.find({
-    //     where: { id: In(createPackageDto.facilityIds), isActive: true }
-    //   });
-    //   pkg.facilities = facilities;
-    // }
-
     const savedPackage = await this.packageRepository.save(pkg);
+
     this.logger.info(`Package created: ${savedPackage.descriptionEn}`);
     return savedPackage;
   }
 
+  async update(id: string, updatePackageDto: UpdatePackageDto): Promise<Package> {
+    const pkg = await this.findOne(id);
+    const { image, ...updateData } = updatePackageDto;
+
+    if (image) {
+      pkg.image = await ImageHelper.replaceImage(
+        pkg.image,
+        image,
+        'packages',
+        this.digitalOceanSpacesProvider
+      );
+    }
+
+    const updatedPackage = this.packageRepository.merge(pkg, updateData);
+    const savedPackage = await this.packageRepository.save(updatedPackage);
+
+    this.logger.info(`Package updated: ${id}`);
+    return savedPackage;
+  }
+
+  async remove(id: string): Promise<void> {
+    const pkg = await this.findOne(id);
+    await ImageHelper.deleteIfExists(pkg.image, this.digitalOceanSpacesProvider);
+    pkg.isActive = false;
+    await this.packageRepository.save(pkg);
+    this.logger.info(`Package soft deleted: ${id}`);
+  }
+
+  // ============ Query Operations ============
   async findOne(id: string): Promise<Package> {
     const pkg = await this.packageRepository.findOne({
       where: { id, isActive: true },
@@ -106,14 +85,25 @@ constructor(
     return pkg;
   }
 
-  async getPackagesByBuilding(buildingType: string): Promise<Package[]> {
+  async findAllActive(buildingType?: string): Promise<Package[]> {
+    const whereCondition: any = { isActive: true };
+    if (buildingType) {
+      whereCondition.buildingType = buildingType;
+    }
+
     return this.packageRepository.find({
-      where: {
-        buildingType,
-        isActive: true
-      },
-      relations: ['facilities'],
+      where: whereCondition,
+      relations: ['building', 'facilities'],
       order: { createdAt: 'DESC' }
+    });
+  }
+
+  async findHomePagePackages(limit: number = 3): Promise<Package[]> {
+    return this.packageRepository.find({
+      where: { isActive: true },
+      relations: ['building', 'facilities'],
+      order: { createdAt: 'DESC' },
+      take: limit
     });
   }
 
@@ -128,67 +118,12 @@ constructor(
     });
   }
 
-async findAllActive(buildingType?: string): Promise<Package[]> {
-  const whereCondition: any = { isActive: true };
-  if (buildingType) {
-    whereCondition.buildingType = buildingType;
-  }
-
-  return this.packageRepository.find({
-    where: whereCondition,
-    relations: ['building', 'facilities'],
-    order: { createdAt: 'DESC' }
-  });
-}
-
-  async findHomePagePackages(limit: number = 3): Promise<Package[]> {
+  async getPackagesByBuilding(buildingType: string): Promise<Package[]> {
     return this.packageRepository.find({
-      where: { isActive: true },
-      relations: ['building', 'facilities'],
-      order: { createdAt: 'DESC' },
-      take: limit
+      where: { buildingType, isActive: true },
+      relations: ['facilities'],
+      order: { createdAt: 'DESC' }
     });
-  }
-
-
-  async update(id: string, updatePackageDto: UpdatePackageDto): Promise<Package> {
-    const pkg = await this.findOne(id);
-    const { image, ...updateData } = updatePackageDto;
-
-    // If new image provided, upload and delete old image
-    if (image) {
-      const oldImage = pkg.image;
-
-      // Upload new image
-      const newImage = await this.digitalOceanSpacesProvider.uploadBase64Image(image, 'packages');
-
-      // Delete old image if it exists and is from DigitalOcean Spaces
-      if (oldImage && oldImage.includes('digitaloceanspaces.com')) {
-        await this.digitalOceanSpacesProvider.deleteImage(oldImage);
-      }
-
-      pkg.image = newImage;
-    }
-
-    // Update other fields
-    const updatedPackage = this.packageRepository.merge(pkg, updateData);
-    const savedPackage = await this.packageRepository.save(updatedPackage);
-
-    this.logger.info(`Package updated: ${id}`);
-    return savedPackage;
-  }
-
-  async remove(id: string): Promise<void> {
-    const pkg = await this.findOne(id);
-
-    // Delete associated image
-    if (pkg.image && pkg.image.includes('digitaloceanspaces.com')) {
-      await this.digitalOceanSpacesProvider.deleteImage(pkg.image);
-    }
-
-    pkg.isActive = false;
-    await this.packageRepository.save(pkg);
-    this.logger.info(`Package soft deleted: ${id}`);
   }
 
   async searchPackages(searchTerm?: string, limit: number = 10): Promise<Package[]> {
@@ -202,22 +137,18 @@ async findAllActive(buildingType?: string): Promise<Package[]> {
     }
 
     query.orderBy('package.createdAt', 'DESC').take(limit);
-
     return query.getMany();
   }
 
+  // ============ Badge & Stats Operations ============
   async getPackagesByBadge(badge: string): Promise<Package[]> {
     return this.packageRepository.find({
       where: { badge, isActive: true },
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC' }
     });
   }
 
-  async getPackageStats(): Promise<{
-    totalPackages: number;
-    activePackages: number;
-    packagesByBadge: { [badge: string]: number };
-  }> {
+  async getPackageStats() {
     const packages = await this.findAllActive();
     const badges: { [badge: string]: number } = {};
 
@@ -229,11 +160,12 @@ async findAllActive(buildingType?: string): Promise<Package[]> {
 
     return {
       totalPackages: packages.length,
-      activePackages: packages.length, // All are active
-      packagesByBadge: badges,
+      activePackages: packages.length,
+      packagesByBadge: badges
     };
   }
 
+  // ============ Bulk Operations ============
   async bulkUpdatePackages(ids: string[], updateData: Partial<UpdatePackageDto>): Promise<Package[]> {
     const packages = await this.packageRepository.findByIds(ids);
 
@@ -241,13 +173,10 @@ async findAllActive(buildingType?: string): Promise<Package[]> {
       throw new NotFoundException('Some packages not found');
     }
 
-    const updatedPackages = packages.map(pkg => {
-      return this.packageRepository.merge(pkg, updateData);
-    });
-
+    const updatedPackages = packages.map(pkg => this.packageRepository.merge(pkg, updateData));
     const savedPackages = await this.packageRepository.save(updatedPackages);
-    this.logger.info(`Bulk updated ${savedPackages.length} packages`);
 
+    this.logger.info(`Bulk updated ${savedPackages.length} packages`);
     return savedPackages;
   }
 
@@ -256,16 +185,56 @@ async findAllActive(buildingType?: string): Promise<Package[]> {
 
     const duplicatedPackage = this.packageRepository.create({
       ...originalPackage,
-      id: undefined, // Let DB generate new ID
+      id: undefined,
       descriptionEn: `${originalPackage.descriptionEn} (Copy)`,
       descriptionAr: `${originalPackage.descriptionAr} (نسخة)`,
       createdAt: undefined,
-      updatedAt: undefined,
+      updatedAt: undefined
     });
 
     const savedPackage = await this.packageRepository.save(duplicatedPackage);
     this.logger.info(`Package duplicated: ${id} -> ${savedPackage.id}`);
 
     return savedPackage;
+  }
+
+  // ============ Private Helper Methods ============
+  private async validateBuilding(buildingType?: string): Promise<Building | null> {
+    if (!buildingType) return null;
+
+    const building = await this.buildingRepository.findOne({
+      where: { type: buildingType, isActive: true }
+    });
+
+    if (!building) {
+      throw new BadRequestException(`Building with type "${buildingType}" not found`);
+    }
+
+    return building;
+  }
+
+  private preparePackageData(createPackageDto: CreatePackageDto, image: string | undefined, building: Building | null) {
+    return {
+      buildingType: createPackageDto.buildingType,
+      nameEn: createPackageDto.nameEn,
+      nameAr: createPackageDto.nameAr,
+      BedType: createPackageDto.bedType,
+      descriptionEn: createPackageDto.descriptionEn,
+      descriptionAr: createPackageDto.descriptionAr,
+      priceSar: createPackageDto.priceSar,
+      priceUsd: createPackageDto.priceUsd,
+      currencySarAr: createPackageDto.currencySarAr || 'ر.س',
+      currencySarEn: createPackageDto.currencySarEn || 'SAR',
+      currencyUSDAr: createPackageDto.currencyUSDAr || 'دولار',
+      currencyUSDEn: createPackageDto.currencyUSDEn || 'USD',
+      image,
+      badge: createPackageDto.badge,
+      offerKindEn: createPackageDto.offerKindEn,
+      offerKindAr: createPackageDto.offerKindAr,
+      packagesEn: createPackageDto.packagesEn,
+      packagesAr: createPackageDto.packagesAr,
+      durationMonths: createPackageDto.durationMonths,
+      building
+    };
   }
 }
