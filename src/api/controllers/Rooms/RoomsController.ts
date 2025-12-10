@@ -12,7 +12,7 @@ import { UpdateRoomDto } from './requests/UpdateRoomDto';
 import { RoomSearchDto, Building, RoomType, Season, Availability, BedType } from './requests/RoomSearchDto';
 import { BuildingSearchDto, BuildingType } from '../Buildings/requests/BuildingSearchDto';
 import { RoomResponse } from './responses/RoomResponse';
-import { CalendarAvailabilityResponse, AvailableRoomResponse } from './responses/CalendarAvailabilityResponse';
+import { CalendarAvailabilityResponse, RoomMonthResponse } from './responses/CalendarAvailabilityResponse';
 import { RoomMonthlyAvailabilityItemResponse, RoomAvailabilityCheckResponse } from './responses/RoomMonthlyAvailabilityResponse';
 import { RoomAvailabilityCheckDto } from './requests/RoomMonthlyAvailabilityDto';
 import { RoomMonthlyAvailabilityResponse } from './responses/RoomMonthlyAvailabilityResponse';
@@ -489,6 +489,7 @@ async update(
       month
     );
   }
+
 @Get('calendar/availability')
 @ApiOperation({
   summary: 'Get available rooms for selected months with optional facility filters',
@@ -557,8 +558,8 @@ async getCalendarAvailability(
     facilitiesParam.split(',').map(f => f.trim()).filter(f => f.length > 0) :
     undefined;
 
-  // Get availability from service
-  const availability = await this.availabilityService.getCalendarAvailability(
+  // Get availability from service with month-by-month breakdown
+  const availability = await this.availabilityService.getCalendarAvailabilityByMonth(
     building,
     selectedMonths,
     facilities,
@@ -566,35 +567,12 @@ async getCalendarAvailability(
     currency
   );
 
-  // Map available rooms to response format
-  const availableRooms = availability.availableRooms.map(room =>
-    new AvailableRoomResponse(
-      room.id,
-      room.name,
-      room.nameAr,
-      room.roomType,
-      room.bedType,
-      room.maxGuests,
-      room.price,
-      room.currency,
-      room.image,
-      room.facilities
-    )
-  );
-
   return new CalendarAvailabilityResponse(
     availability.building,
-    availability.selectedMonths,
-    availability.totalRooms,
-    availability.availableRooms.length,
-    availableRooms,
-    availability.availabilityPercentage,
-    availability.periodInfo,
+    availability.months,
     { facilities: facilities || [] }
   );
 }
-
-// src/controllers/Rooms.controller.ts (add these methods)
 
 @Get('availability/monthly-by-facilities')
 @ApiOperation({
