@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsOptional } from 'class-validator';
 
 export class RoomMonthResponse {
   @ApiProperty({ example: '64b331da-2de4-413d-9c38-8e3f125f46fc' })
@@ -125,6 +126,7 @@ export class CalendarAvailabilityResponse {
   building: string;
 
   @ApiProperty({ type: [MonthDataResponse] })
+  @IsOptional()
   months: MonthDataResponse[];
 
   @ApiProperty({ example: ['facility-1-uuid', 'facility-2-uuid'] })

@@ -19,6 +19,8 @@ import { MonthlyFacilityAvailabilityResponse, MonthlyAvailabilityItemResponse } 
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 import { ArrayHelper } from '../../../common/helpers/array.helper';
 import { LocalizationHelper } from '../../../common/helpers/localization.helper';
+import { RoomFullResponse } from './responses/RoomFullResponse';
+import { RoomMonthCalendarItem } from './responses/RoomMonthCalendarResponse';
 
 @ApiTags('Rooms')
 @Controller('rooms')
@@ -215,17 +217,17 @@ export class RoomsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get room by ID' })
-  @ApiHeader({ name: 'Accept-Language', required: false })
-  @ApiHeader({ name: 'Currency', required: false })
-  @ApiResponse({ status: 200, type: RoomResponse })
+  @ApiOperation({ summary: 'Get room by ID with 12-month availability calendar' })
+  @ApiHeader({ name: 'Accept-Language', required: false, example: 'en' })
+  @ApiResponse({ status: 200, type: RoomMonthCalendarItem })
   async findOne(
     @Param('id') id: string,
-    @Headers('Accept-Language') lang: string = 'en',
-    @Headers('Currency') currency: string = 'SAR'
-  ): Promise<RoomResponse> {
-    const room = await this.roomService.findOne(id);
-    return this.mapRoomToResponse(room, lang, currency);
+    @Headers('Accept-Language') lang: string = 'en'
+  ): Promise<RoomMonthCalendarItem[]> {
+    //const room = await this.roomService.findOne(id);
+    const months = await this.availabilityService.getRoomCalendarForNext12Months(id, lang);
+
+    return months;
   }
 
   // ============ Availability Operations ============
@@ -287,23 +289,31 @@ export class RoomsController {
   }
 
   @Get('calendar/availability')
-  @ApiOperation({ summary: 'Get calendar availability' })
+  @ApiOperation({ summary: 'Get calendar availability for next 12 months' })
   @ApiHeader({ name: 'Accept-Language', required: false })
   @ApiHeader({ name: 'Currency', required: false })
   @ApiQuery({ name: 'building', enum: BuildingType, required: true })
-  @ApiQuery({ name: 'selectedMonths', type: String, required: true })
+  @ApiQuery({ name: 'selectedMonths', type: String, required: false })
   @ApiQuery({ name: 'facilities', type: String, required: false })
   @ApiResponse({ status: 200, type: CalendarAvailabilityResponse })
   async getCalendarAvailability(
     @Query('building') building: BuildingType,
-    @Query('selectedMonths') selectedMonthsParam: string,
+    @Query('selectedMonths') selectedMonthsParam?: string,
     @Query('facilities') facilitiesParam?: string,
     @Headers('Accept-Language') lang: string = 'en',
     @Headers('Currency') currency: string = 'SAR'
   ): Promise<CalendarAvailabilityResponse> {
-    const selectedMonths = ArrayHelper.parseCommaSeparated(selectedMonthsParam);
-    if (selectedMonths.length === 0) {
-      throw new BadRequestException('No months specified');
+    let selectedMonths: string[];
+
+    if (selectedMonthsParam) {
+      // If months are provided, use them
+      selectedMonths = ArrayHelper.parseCommaSeparated(selectedMonthsParam);
+      if (selectedMonths.length === 0) {
+        throw new BadRequestException('No months specified');
+      }
+    } else {
+      // Generate next 12 months starting from current month
+      selectedMonths = this.generateNext12Months();
     }
 
     const facilities = ArrayHelper.parseCommaSeparated(facilitiesParam);
@@ -477,5 +487,19 @@ export class RoomsController {
       room.showDosh,
       room.showWifi
     );
+  }
+  private generateNext12Months(): string[] {
+    const months: string[] = [];
+    const currentDate = new Date();
+
+    for (let i = 0; i < 12; i++) {
+      const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + i, 1);
+      const year = targetDate.getFullYear();
+      const month = targetDate.getMonth() + 1; // JavaScript months are 0-indexed
+
+      months.push(`${year}-${month.toString().padStart(2, '0')}`);
+    }
+
+    return months;
   }
 }

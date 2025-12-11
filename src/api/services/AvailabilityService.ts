@@ -152,7 +152,9 @@ export class AvailabilityService {
 
   // ============ Calendar Availability ============
   async getCalendarAvailabilityByMonth(building: BuildingType, selectedMonths: string[], facilities?: string[], lang = 'en', currency = 'SAR') {
-    this.validateSelectedMonths(selectedMonths);
+    if (!selectedMonths?.length) {
+      throw new BadRequestException('No months selected');
+    }
 
     const buildingData = await this.buildingRepository.findOne({
       where: { type: building, isActive: true },
@@ -170,55 +172,87 @@ export class AvailabilityService {
     return { building, months: monthsData };
   }
 
-  private async processMonth(monthStr: string, index: number, rooms: Rooms[], facilities: string[] | undefined, lang: string, currency: string) {
-    const [year, month] = monthStr.split('-').map(Number);
-    const startDate = DateHelper.getMonthStart(year, month);
-    const endDate = DateHelper.getMonthEnd(year, month);
-    const monthInfo = this.getMonthInfo(new Date(year, month - 1), lang);
+  async getRoomCalendarForNext12Months(roomId: string, lang: string = 'en'): Promise<any[]> {
+    const room = await this.roomRepository.findOne({
+      where: { id: roomId, isActive: true }
+    });
 
-    const roomIds = rooms.map(r => r.id);
-    const conflictingBookings = await this.getConflictingBookings(roomIds, startDate, endDate);
-    const bookedRoomIds = new Set(conflictingBookings.map(b => b.roomId).filter(Boolean));
-
-    let availableRooms = rooms.filter(r => r.isActive && r.isAvailable && !bookedRoomIds.has(r.id));
-
-    if (facilities?.length) {
-      availableRooms = availableRooms.filter(r =>
-        r.facilities && facilities.every(fId => r.facilities.some(f => f.id === fId))
-      );
+    if (!room) {
+      throw new NotFoundException('Room not found');
     }
 
-    const roomsResponse = availableRooms.map(r => ({
-      id: r.id,
-      name: LocalizationHelper.getLocalizedField(r, 'name', lang),
-      nameAr: r.nameAr,
-      roomType: r.roomType,
-      bedType: r.bedType,
-      maxGuests: r.maxGuests,
-      roomCount: r.roomCount,
-      isAvailable: r.isAvailable && !bookedRoomIds.has(r.id),
-      season: r.season,
-      price: { sar: Number(r.priceSar), usd: Number(r.priceUsd) },
-      currency: LocalizationHelper.getLocalizedCurrency(r, lang, currency),
-      mainImage: r.mainImage,
-      facilities: r.facilities?.map(f => LocalizationHelper.getLocalizedField(f, 'title', lang)) || [],
-      rating: 5
-    }));
+    // Generate next 12 months starting from current month
+    const months = this.generateNext12Months();
+    const currentDate = new Date();
+    const currentYear = currentDate.getFullYear();
+    const currentMonth = currentDate.getMonth(); // 0-indexed
 
-    return { id: monthStr, monthIndex: index, label: monthInfo.label, year, roomsCount: roomsResponse.length, rooms: roomsResponse };
-  }
+    const monthsData: any[] = [];
 
-  private getMonthInfo(date: Date, lang: string): { label: string } {
-    const monthIndex = date.getMonth();
-    return { label: lang === 'ar' ? MONTH_NAMES_AR[monthIndex] : MONTH_NAMES_EN[monthIndex] };
-  }
-
-  private createEmptyMonthsResponse(selectedMonths: string[], lang: string) {
-    return selectedMonths.map((monthStr, index) => {
-      const [year, month] = monthStr.split('-').map(Number);
-      const monthInfo = this.getMonthInfo(new Date(year, month - 1), lang);
-      return { id: monthStr, monthIndex: index, label: monthInfo.label, year, roomsCount: 0, rooms: [] };
+    // Get all bookings for the room in the next 12 months
+    const yearEnd = new Date(currentYear + 1, currentMonth, 31, 23, 59, 59, 999);
+    const bookings = await this.bookingRepository.find({
+      where: {
+        roomId,
+        status: In(BOOKING_STATUSES),
+        checkInDate: LessThan(yearEnd),
+        checkOutDate: MoreThan(currentDate)
+      },
+      order: { checkInDate: 'ASC' }
     });
+
+    // Process each month
+    for (let i = 0; i < 12; i++) {
+      const totalMonth = currentMonth + i;
+      const year = currentYear + Math.floor(totalMonth / 12);
+      const monthNumber = (totalMonth % 12) + 1; // 1-indexed month
+      const monthStr = `${year}-${monthNumber.toString().padStart(2, '0')}`;
+
+      // Get month boundaries
+      const monthStart = DateHelper.getMonthStart(year, monthNumber);
+      const monthEnd = DateHelper.getMonthEnd(year, monthNumber);
+
+      // Check if room is generally available
+      const isRoomAvailable = room.isAvailable;
+
+      // Check if there are bookings for this month
+      const monthBookings = bookings.filter(b =>
+        b.checkInDate < monthEnd && b.checkOutDate > monthStart
+      );
+
+      // Determine if month is disabled
+      let disabled = false;
+      let disabledReason = '';
+
+      if (!isRoomAvailable) {
+        disabled = true;
+        disabledReason = 'Room is currently unavailable';
+      } else if (monthBookings.length > 0) {
+        // Check if the room is fully booked for the entire month
+        const isFullyBooked = this.isRoomFullyBookedForMonth(monthBookings, monthStart, monthEnd);
+        if (isFullyBooked) {
+          disabled = true;
+          disabledReason = 'Room is fully booked for this month';
+        }
+      }
+
+      // Get localized month name
+      const monthNames = lang === 'ar' ? MONTH_NAMES_AR : MONTH_NAMES_EN;
+      const monthIndex = monthNumber - 1;
+
+      monthsData.push({
+        id: monthStr,
+        monthIndex: i, // 0-11 index for the 12-month period
+        label: monthNames[monthIndex],
+        labelAr: MONTH_NAMES_AR[monthIndex],
+        year,
+        monthNumber,
+        disabled,
+        disabledReason: disabled ? disabledReason : undefined
+      });
+    }
+
+    return monthsData;
   }
 
   // ============ Monthly Availability by Facilities ============
@@ -517,31 +551,31 @@ export class AvailabilityService {
       .getMany();
   }
 
-  private validateSelectedMonths(selectedMonths: string[]): void {
-    if (!selectedMonths?.length) throw new BadRequestException('No months selected');
-    if (selectedMonths.length > MAX_CONSECUTIVE_MONTHS) throw new BadRequestException(`Maximum ${MAX_CONSECUTIVE_MONTHS} consecutive months allowed`);
+  // private validateSelectedMonths(selectedMonths: string[]): void {
+  //   if (!selectedMonths?.length) throw new BadRequestException('No months selected');
+  //   if (selectedMonths.length > MAX_CONSECUTIVE_MONTHS) throw new BadRequestException(`Maximum ${MAX_CONSECUTIVE_MONTHS} consecutive months allowed`);
 
-    const monthDates = selectedMonths.map(m => {
-      const date = DateHelper.parseMonthDate(m);
-      return { original: m, year: date.getFullYear(), month: date.getMonth() };
-    }).sort((a, b) => a.year - b.year || a.month - b.month);
+  //   const monthDates = selectedMonths.map(m => {
+  //     const date = DateHelper.parseMonthDate(m);
+  //     return { original: m, year: date.getFullYear(), month: date.getMonth() };
+  //   }).sort((a, b) => a.year - b.year || a.month - b.month);
 
-    for (let i = 1; i < monthDates.length; i++) {
-      const current = monthDates[i];
-      const previous = monthDates[i - 1];
-      let expectedYear = previous.year;
-      let expectedMonth = previous.month + 1;
+  //   for (let i = 1; i < monthDates.length; i++) {
+  //     const current = monthDates[i];
+  //     const previous = monthDates[i - 1];
+  //     let expectedYear = previous.year;
+  //     let expectedMonth = previous.month + 1;
 
-      if (expectedMonth === 12) {
-        expectedMonth = 0;
-        expectedYear++;
-      }
+  //     if (expectedMonth === 12) {
+  //       expectedMonth = 0;
+  //       expectedYear++;
+  //     }
 
-      if (current.year !== expectedYear || current.month !== expectedMonth) {
-        throw new BadRequestException(`Selected months must be consecutive. Gap between ${previous.original} and ${current.original}`);
-      }
-    }
-  }
+  //     if (current.year !== expectedYear || current.month !== expectedMonth) {
+  //       throw new BadRequestException(`Selected months must be consecutive. Gap between ${previous.original} and ${current.original}`);
+  //     }
+  //   }
+  // }
 
   async getMonthlyAvailabilityCalendar(building: BuildingType, year: number, month: number) {
     const buildingData = await this.buildingRepository.findOne({
@@ -586,4 +620,103 @@ export class AvailabilityService {
   private countBookedRoomsOnDate(bookings: Booking[], roomIds: string[], date: Date): number {
     return bookings.filter(b => b.checkInDate <= date && b.checkOutDate > date && b.roomId && roomIds.includes(b.roomId)).length;
   }
+
+   private async processMonth(monthStr: string, index: number, rooms: Rooms[], facilities: string[] | undefined, lang: string, currency: string) {
+    const [year, month] = monthStr.split('-').map(Number);
+    const startDate = DateHelper.getMonthStart(year, month);
+    const endDate = DateHelper.getMonthEnd(year, month);
+    const monthInfo = this.getMonthInfo(new Date(year, month - 1), lang);
+
+    const roomIds = rooms.map(r => r.id);
+    const conflictingBookings = await this.getConflictingBookings(roomIds, startDate, endDate);
+    const bookedRoomIds = new Set(conflictingBookings.map(b => b.roomId).filter(Boolean));
+
+    let availableRooms = rooms.filter(r => r.isActive && r.isAvailable && !bookedRoomIds.has(r.id));
+
+    if (facilities?.length) {
+      availableRooms = availableRooms.filter(r =>
+        r.facilities && facilities.every(fId => r.facilities.some(f => f.id === fId))
+      );
+    }
+
+    const roomsResponse = availableRooms.map(r => ({
+      id: r.id,
+      name: LocalizationHelper.getLocalizedField(r, 'name', lang),
+      nameAr: r.nameAr,
+      roomType: r.roomType,
+      bedType: r.bedType,
+      maxGuests: r.maxGuests,
+      roomCount: r.roomCount,
+      isAvailable: r.isAvailable && !bookedRoomIds.has(r.id),
+      season: r.season,
+      price: { sar: Number(r.priceSar), usd: Number(r.priceUsd) },
+      currency: LocalizationHelper.getLocalizedCurrency(r, lang, currency),
+      mainImage: r.mainImage,
+      facilities: r.facilities?.map(f => LocalizationHelper.getLocalizedField(f, 'title', lang)) || [],
+      rating: 5
+    }));
+
+    return { id: monthStr, monthIndex: index, label: monthInfo.label, year, roomsCount: roomsResponse.length, rooms: roomsResponse };
+  }
+
+  private getMonthInfo(date: Date, lang: string): { label: string } {
+    const monthIndex = date.getMonth();
+    return { label: lang === 'ar' ? MONTH_NAMES_AR[monthIndex] : MONTH_NAMES_EN[monthIndex] };
+  }
+
+  private createEmptyMonthsResponse(selectedMonths: string[], lang: string) {
+    return selectedMonths.map((monthStr, index) => {
+      const [year, month] = monthStr.split('-').map(Number);
+      const monthInfo = this.getMonthInfo(new Date(year, month - 1), lang);
+      return { id: monthStr, monthIndex: index, label: monthInfo.label, year, roomsCount: 0, rooms: [] };
+    });
+  }
+
+  // Helper method to generate next 12 months
+private generateNext12Months(): { year: number; month: number }[] {
+  const months: { year: number; month: number }[] = [];
+  const currentDate = new Date();
+  const currentYear = currentDate.getFullYear();
+  const currentMonth = currentDate.getMonth(); // 0-indexed
+
+  for (let i = 0; i < 12; i++) {
+    const totalMonth = currentMonth + i;
+    const year = currentYear + Math.floor(totalMonth / 12);
+    const month = (totalMonth % 12) + 1; // Convert to 1-indexed
+
+    months.push({ year, month });
+  }
+
+  return months;
+}
+
+// Helper method to check if room is fully booked for a month
+private isRoomFullyBookedForMonth(bookings: Booking[], monthStart: Date, monthEnd: Date): boolean {
+  // Sort bookings by check-in date
+  const sortedBookings = [...bookings].sort((a, b) =>
+    a.checkInDate.getTime() - b.checkInDate.getTime()
+  );
+
+  // Check for coverage of the entire month
+  let currentDate = new Date(monthStart);
+
+  for (const booking of sortedBookings) {
+    if (booking.checkInDate > currentDate) {
+      // Gap found - room is available for some days
+      return false;
+    }
+
+    if (booking.checkOutDate > currentDate) {
+      currentDate = new Date(booking.checkOutDate);
+    }
+
+    if (currentDate >= monthEnd) {
+      // Entire month is covered by bookings
+      return true;
+    }
+  }
+
+  // If we reach here, there are gaps or not enough bookings to cover the month
+  return currentDate >= monthEnd;
+}
 }

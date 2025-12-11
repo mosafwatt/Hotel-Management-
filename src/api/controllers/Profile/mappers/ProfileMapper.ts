@@ -6,12 +6,16 @@ import { Payment } from '../../../models/Payment.entity';
 import { ServiceUsage } from '../../../models/ServiceUsage.entity';
 import { BasicProfileResponse } from '../responses/BasicProfileResponse';
 import { CompleteCustomerProfileResponse } from '../responses/CompleteCustomerProfileResponse';
-import { PersonalDetailsResponse } from '../responses/PersonalDetails.response';
-import { PaymentInformationResponse } from '../responses/PaymentInformation.response';
+import { PersonalDetailsResponse } from '../responses/PersonalDetailsResponse';
+import { PaymentInformationResponse } from '../responses/PaymentInformationResponse';
 import { ReservationPreferencesResponse } from '../responses/ReservationPreferences.response';
+import { StayInformationResponse } from '../responses/StayInformationResponse';
+import { AdditionalNotesResponse } from '../responses/AdditionalNotes.response';
 import { UpdatePersonalDetailsDto } from '../requests/PersonalDetails.dto';
 import { UpdatePaymentInformationDto } from '../requests/PaymentInformation.dto';
 import { UpdateReservationPreferencesDto } from '../requests/ReservationPreferences.dto';
+import { UpdateStayInformationDto } from '../requests/StayInformation.dto';
+import { UpdateAdditionalNotesDto } from '../requests/AdditionalNotes.dto';
 import { ProfileFormatter } from '../utils/ProfileFormatter';
 
 @Injectable()
@@ -20,11 +24,11 @@ export class ProfileMapper {
 
   mapToBasicProfile(user: User): BasicProfileResponse {
     return {
-        full_name: user.fullName || '',
-        phone_number: this.formatter.formatPhoneNumber(user.mobileNumber),
-        image_url: user.profileImage || '',
-        profile_status: user.profileStatus as 'active' | 'inactive',
-        id: user.id,
+      full_name: user.fullName || '',
+      phone_number: this.formatter.formatPhoneNumber(user.mobileNumber),
+      image_url: user.profileImage || '',
+      profile_status: user.profileStatus as 'active' | 'inactive',
+      id: user.id,
     };
   }
 
@@ -33,7 +37,7 @@ export class ProfileMapper {
       personal_details: {
         full_name: user.fullName || '',
         gender: user.gender || '',
-        date_of_birth: user.dateOfBirth ? new Date(user.dateOfBirth).toISOString().split('T')[0]: '',
+        date_of_birth: user.dateOfBirth ? new Date(user.dateOfBirth).toISOString().split('T')[0] : '',
         nationality: user.nationality || '',
         passport_number: user.passportId || '',
         contact_number: this.formatter.formatPhoneNumber(user.mobileNumber),
@@ -68,7 +72,7 @@ export class ProfileMapper {
         guest_id: this.formatter.generateGuestId(user.id),
         full_name: user.fullName || '',
         gender: user.gender || '',
-        date_of_birth: user.dateOfBirth ? new Date(user.dateOfBirth).toISOString().split('T')[0]: '',
+        date_of_birth: user.dateOfBirth ? new Date(user.dateOfBirth).toISOString().split('T')[0] : '',
         nationality: user.nationality || '',
         passport_number: user.passportId || '',
         contact_number: this.formatter.formatPhoneNumber(user.mobileNumber),
@@ -107,41 +111,68 @@ export class ProfileMapper {
       },
       payment_history: {
         stay_summary: staySummary,
-      monthly_payment_status: [],
-      services_used: []
+        monthly_payment_status: [],
+        services_used: []
       },
     };
   }
 
-  mapToReservationPreferencesResponse(data: {
-    bookingPreferences: BookingPreferences;
-    user: User;
-    activeBooking: Booking;
-  }): ReservationPreferencesResponse {
-    const { bookingPreferences, user, activeBooking } = data;
+  // NEW: Separate response for reservation preferences only
+  mapToReservationPreferencesOnlyResponse(
+    bookingPreferences: BookingPreferences
+  ): ReservationPreferencesResponse {
+    return {
+      room_type_preference: this.formatter.formatRoomType(bookingPreferences?.roomTypePreference),
+      bed_type_preference: this.formatter.formatBedType(bookingPreferences?.bedTypePreference),
+      preferred_floor_level: bookingPreferences?.preferredFloorLevel || 0,
+      accessibility_needs: bookingPreferences?.accessibilityNeeds || '',
+      smoking: bookingPreferences?.smokingPreference || false,
+      payment_method_preference: this.formatter.formatPaymentMethod(bookingPreferences?.paymentMethodPreference),
+      special_requests: bookingPreferences?.specialRequests || null,
+      updated_at: bookingPreferences?.updatedAt?.toISOString() || new Date().toISOString(),
+    };
+  }
 
-    const numberOfNights = this.calculateNumberOfNights(activeBooking);
-    const numberOfGuests = this.getNumberOfGuests(activeBooking);
+  // NEW: Separate response for stay information only
+  mapToStayInformationResponse(
+    booking?: Booking,
+    dto?: UpdateStayInformationDto
+  ): StayInformationResponse {
+    if (!booking && !dto) {
+      return {
+        check_in_date: '',
+        check_out_date: '',
+        number_of_nights: 0,
+        number_of_guests: { adults: 0, children: 0 },
+        updated_at: new Date().toISOString()
+      };
+    }
+
+    const nights = booking ? this.calculateNumberOfNights(booking) : 0;
 
     return {
-      reservation_preferences: {
-        room_type_preference: this.formatter.formatRoomType(bookingPreferences?.roomTypePreference),
-        bed_type_preference: this.formatter.formatBedType(bookingPreferences?.bedTypePreference),
-        preferred_floor_level: bookingPreferences?.preferredFloorLevel || 0,
-        accessibility_needs: bookingPreferences?.accessibilityNeeds || '',
-        smoking: bookingPreferences?.smokingPreference || false,
+      check_in_date: booking?.checkInDate?.toISOString().split('T')[0] || dto?.check_in_date || '',
+      check_out_date: booking?.checkOutDate?.toISOString().split('T')[0] || dto?.check_out_date || '',
+      number_of_nights: nights,
+      number_of_guests: {
+        adults: booking?.numberOfGuests || dto?.number_of_adults || 0,
+        children: booking?.numberOfChildren || dto?.number_of_children || 0
       },
-      stay_information: {
-        check_in_date: activeBooking?.checkInDate?.toISOString().split('T')[0] || '',
-        check_out_date: activeBooking?.checkOutDate?.toISOString().split('T')[0] || '',
-        number_of_nights: numberOfNights,
-        number_of_guests: numberOfGuests,
-      },
-      additional_notes: {
-        special_requests: this.formatter.formatSpecialRequests(bookingPreferences?.specialRequests),
-        vip_status: this.formatter.formatVipStatus(user.vipStatus),
-        loyalty_program_id: user.loyaltyProgramId || '',
-      },
+      updated_at: booking?.updatedAt?.toISOString() || new Date().toISOString()
+    };
+  }
+
+  mapToAdditionalNotesResponse(
+    user: User,
+    bookingPreferences?: BookingPreferences
+  ): AdditionalNotesResponse {
+    return {
+      special_requests: bookingPreferences?.specialRequests ?
+        this.formatter.formatSpecialRequests(bookingPreferences.specialRequests) : '',
+      vip_status: this.formatter.formatVipStatus(user.vipStatus),
+      loyalty_program_id: user.loyaltyProgramId || '',
+      additional_notes: '',
+      updated_at: user.updatedAt?.toISOString() || new Date().toISOString()
     };
   }
 
@@ -185,12 +216,33 @@ export class ProfileMapper {
     if (dto.accessibility_needs !== undefined) {
       preferences.accessibilityNeeds = dto.accessibility_needs;
     }
-    if (dto.smoking !== undefined) {
-      preferences.smokingPreference = dto.smoking;
+    if (dto.smoking_preference !== undefined) {
+      preferences.smokingPreference = dto.smoking_preference;
+    }
+    if (dto.payment_method_preference !== undefined) {
+      preferences.paymentMethodPreference = dto.payment_method_preference as any;
+    }
+    if (dto.special_requests !== undefined) {
+      preferences.specialRequests = dto.special_requests;
     }
   }
 
-  updateUserFromPreferencesDto(user: User, dto: UpdateReservationPreferencesDto): void {
+  updateStayInformationInBooking(booking: Booking, dto: UpdateStayInformationDto): void {
+    if (dto.check_in_date !== undefined) {
+      booking.checkInDate = new Date(dto.check_in_date);
+    }
+    if (dto.check_out_date !== undefined) {
+      booking.checkOutDate = new Date(dto.check_out_date);
+    }
+    if (dto.number_of_adults !== undefined) {
+      booking.numberOfGuests = dto.number_of_adults;
+    }
+    if (dto.number_of_children !== undefined) {
+      booking.numberOfChildren = dto.number_of_children;
+    }
+  }
+
+  updateUserFromAdditionalNotesDto(user: User, dto: UpdateAdditionalNotesDto): void {
     if (dto.vip_status !== undefined) {
       user.vipStatus = this.formatter.convertToVipStatusEnum(dto.vip_status) as any;
     }

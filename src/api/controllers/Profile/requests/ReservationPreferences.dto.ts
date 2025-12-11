@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString, IsNumber, IsBoolean, IsEnum, IsDateString } from 'class-validator';
+import { IsOptional, IsString, IsNumber, IsBoolean, IsEnum } from 'class-validator';
 
 export enum RoomTypeEnum {
   SINGLE = 'single',
@@ -26,7 +26,6 @@ export class UpdateReservationPreferencesDto {
   @ApiProperty({
     required: false,
     example: 'Double',
-    description: 'Can be display name (Double) or database value (double)'
   })
   @IsOptional()
   @IsString()
@@ -35,7 +34,6 @@ export class UpdateReservationPreferencesDto {
   @ApiProperty({
     required: false,
     example: 'Twin',
-    description: 'Can be display name (Twin) or database value (twin_beds)'
   })
   @IsOptional()
   @IsString()
@@ -54,41 +52,40 @@ export class UpdateReservationPreferencesDto {
   @ApiProperty({ required: false, example: false })
   @IsOptional()
   @IsBoolean()
-  smoking?: boolean;
-
-  // Stay Information
-  @ApiProperty({ required: false, example: '2024-04-12' })
-  @IsOptional()
-  @IsDateString()
-  check_in_date?: string;
-
-  @ApiProperty({ required: false, example: '2024-04-16' })
-  @IsOptional()
-  @IsDateString()
-  check_out_date?: string;
-
-  @ApiProperty({ required: false, example: 2 })
-  @IsOptional()
-  @IsNumber()
-  number_of_guests?: number;
-
-  // Additional Notes
-  @ApiProperty({ required: false, example: 'Late Checkout' })
-  @IsOptional()
-  @IsString()
-  special_requests?: string;
+  smoking_preference?: boolean;
 
   @ApiProperty({
     required: false,
-    example: 'Gold',
-    enum: ['', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond']
+    enum: ['credit_card', 'debit_card', 'cash', 'online_payment', 'bank_transfer', 'pos_terminal', 'loyalty_points', 'corporate_billing'],
+    example: 'credit_card'
   })
   @IsOptional()
   @IsString()
-  vip_status?: string;
+  payment_method_preference?: string;
 
-  @ApiProperty({ required: false, example: '54367' })
+  @ApiProperty({
+    required: false,
+    type: 'object',
+    example: {
+      early_check_in: true,
+      late_check_out: false,
+      baby_crib: true,
+      extra_bed: false,
+      connecting_rooms: false,
+      high_floor: true,
+      low_floor: false,
+      extra_pillows: true
+    }
+  })
   @IsOptional()
-  @IsString()
-  loyalty_program_id?: string;
+  special_requests?: {
+    early_check_in: boolean;
+    late_check_out: boolean;
+    baby_crib: boolean;
+    extra_bed: boolean;
+    connecting_rooms: boolean;
+    high_floor: boolean;
+    low_floor: boolean;
+    extra_pillows: boolean;
+  };
 }

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-class ReservationPreferences {
+export class ReservationPreferencesResponse {
   @ApiProperty({
     example: 'Double',
     enum: ['Single', 'Double', 'Standard', 'Deluxe', 'Twin', 'Suite', 'Executive Suite', 'Connecting Room'],
@@ -22,7 +22,7 @@ class ReservationPreferences {
   preferred_floor_level: number;
 
   @ApiProperty({
-    example: '0 ground',
+    example: 'Wheelchair access required',
     nullable: true
   })
   accessibility_needs: string;
@@ -32,63 +32,30 @@ class ReservationPreferences {
     default: false
   })
   smoking: boolean;
-}
 
-class StayInformation {
   @ApiProperty({
-    example: '2024-04-12',
+    example: 'Credit Card',
     nullable: true
   })
-  check_in_date: string;
+  payment_method_preference: string;
 
   @ApiProperty({
-    example: '2024-04-16',
+    example: {
+      early_check_in: true,
+      late_check_out: false,
+      baby_crib: true,
+      extra_bed: false,
+      connecting_rooms: false,
+      high_floor: true,
+      low_floor: false,
+      extra_pillows: true
+    },
     nullable: true
   })
-  check_out_date: string;
+  special_requests: any;
 
   @ApiProperty({
-    example: 3,
-    nullable: true
+    example: '2024-04-12T10:00:00Z'
   })
-  number_of_nights: number;
-
-  @ApiProperty({
-    example: { adults: 2, children: 0 }
-  })
-  number_of_guests: {
-    adults: number;
-    children: number;
-  };
-}
-
-class AdditionalNotes {
-  @ApiProperty({
-    example: 'Late Checkout',
-    nullable: true
-  })
-  special_requests: string;
-
-  @ApiProperty({
-    example: 'Gold VIP',
-    nullable: true
-  })
-  vip_status: string;
-
-  @ApiProperty({
-    example: '54367',
-    nullable: true
-  })
-  loyalty_program_id: string;
-}
-
-export class ReservationPreferencesResponse {
-  @ApiProperty()
-  reservation_preferences: ReservationPreferences;
-
-  @ApiProperty()
-  stay_information: StayInformation;
-
-  @ApiProperty()
-  additional_notes: AdditionalNotes;
+  updated_at: string;
 }

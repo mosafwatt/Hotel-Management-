@@ -6,13 +6,18 @@ import { JwtAuthGuard } from '../../middlewares/AuthGuard';
 import { UpdatePersonalDetailsDto } from './requests/PersonalDetails.dto';
 import { UpdatePaymentInformationDto } from './requests/PaymentInformation.dto';
 import { UpdateReservationPreferencesDto } from './requests/ReservationPreferences.dto';
-import { PersonalDetailsResponse } from './responses/PersonalDetails.response';
-import { PaymentHistoryResponse } from './responses/PaymentHistory.response';
-import { PaymentInformationResponse } from './responses/PaymentInformation.response';
-import { ReservationPreferencesResponse } from './responses/ReservationPreferences.response';
+import { PersonalDetailsResponse } from './responses/PersonalDetailsResponse';
+import { PaymentHistoryResponse } from './responses/PaymentHistoryResponse';
+import { PaymentInformationResponse } from './responses/PaymentInformationResponse';
+import {  ReservationPreferencesResponse } from './responses/ReservationPreferences.response';
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 import { CompleteCustomerProfileResponse } from './responses/CompleteCustomerProfileResponse';
 import { BasicProfileResponse } from './responses/BasicProfileResponse';
+import { UpdateStayInformationDto } from './requests/StayInformation.dto';
+import { UpdateAdditionalNotesDto } from './requests/AdditionalNotes.dto';
+import { StayInformationResponse } from './responses/StayInformationResponse';
+import { AdditionalNotesResponse } from './responses/AdditionalNotes.response';
+
 
 @ApiTags('Profile')
 @Controller('users/profile')
@@ -79,9 +84,9 @@ export class ProfileController {
     return this.profileService.updatePersonalDetails(req.user.id, updateDto);
   }
 
-  @Put('reservation-preferences')
+   @Put('reservation-preferences')
   @ApiOperation({
-    summary: 'Update reservation preferences, stay information, and additional notes'
+    summary: 'Update reservation preferences (room type, bed type, floor level, etc.)'
   })
   @ApiResponse({
     status: 200,
@@ -93,6 +98,38 @@ export class ProfileController {
     @Body() updateDto: UpdateReservationPreferencesDto
   ): Promise<ReservationPreferencesResponse> {
     return this.profileService.updateReservationPreferences(req.user.id, updateDto);
+  }
+
+  @Put('stay-information')
+  @ApiOperation({
+    summary: 'Update stay information (check-in/out dates, number of guests)'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Stay information updated successfully',
+    type: StayInformationResponse
+  })
+  async updateStayInformation(
+    @Request() req,
+    @Body() updateDto: UpdateStayInformationDto
+  ): Promise<StayInformationResponse> {
+    return this.profileService.updateStayInformation(req.user.id, updateDto);
+  }
+
+  @Put('additional-notes')
+  @ApiOperation({
+    summary: 'Update additional notes (special requests, VIP status, loyalty program)'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Additional notes updated successfully',
+    type: AdditionalNotesResponse
+  })
+  async updateAdditionalNotes(
+    @Request() req,
+    @Body() updateDto: UpdateAdditionalNotesDto
+  ): Promise<AdditionalNotesResponse> {
+    return this.profileService.updateAdditionalNotes(req.user.id, updateDto);
   }
 
   @Put('payment-information')

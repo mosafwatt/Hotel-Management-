@@ -10,17 +10,21 @@ import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesPr
 import { Logger } from '../../lib/logger';
 import { BasicProfileResponse } from '../controllers/Profile/responses/BasicProfileResponse';
 import { CompleteCustomerProfileResponse } from '../controllers/Profile/responses/CompleteCustomerProfileResponse';
-import { PaymentInformationResponse } from '../controllers/Profile/responses/PaymentInformation.response';
+import { PaymentInformationResponse } from '../controllers/Profile/responses/PaymentInformationResponse';
 import { ReservationPreferencesResponse } from '../controllers/Profile/responses/ReservationPreferences.response';
-import { PersonalDetailsResponse } from '../controllers/Profile/responses/PersonalDetails.response';
+import { PersonalDetailsResponse } from '../controllers/Profile/responses/PersonalDetailsResponse';
 import { SuccessMessageResponse } from '../controllers/responses/SuccessMessageResponse';
-import { PaymentHistoryResponse, StaySummary } from '../controllers/Profile/responses/PaymentHistory.response';
+import { PaymentHistoryResponse, StaySummary } from '../controllers/Profile/responses/PaymentHistoryResponse';
 import { UpdatePersonalDetailsDto } from '../controllers/Profile/requests/PersonalDetails.dto';
 import { UpdatePaymentInformationDto } from '../controllers/Profile/requests/PaymentInformation.dto';
 import { UpdateReservationPreferencesDto } from '../controllers/Profile/requests/ReservationPreferences.dto';
 import { ProfileMapper } from '../controllers/Profile/mappers/ProfileMapper';
 import { ProfileDataProvider } from '../controllers/Profile/providers/ProfileDataProvider';
 import { ProfileValidationService } from '../controllers/Profile/validators/ProfileValidationService';
+import { UpdateAdditionalNotesDto } from '../controllers/Profile/requests/AdditionalNotes.dto';
+import { AdditionalNotesResponse } from '../controllers/Profile/responses/AdditionalNotes.response';
+import { UpdateStayInformationDto } from '../controllers/Profile/requests/StayInformation.dto';
+import { StayInformationResponse } from '../controllers/Profile/responses/StayInformationResponse';
 
 @Injectable()
 export class ProfileService {
@@ -144,42 +148,95 @@ export class ProfileService {
     return this.profileMapper.mapToPersonalDetailsResponse(user);
   }
 
-  async updateReservationPreferences(
-    userId: string,
-    updateDto: UpdateReservationPreferencesDto
-  ): Promise<ReservationPreferencesResponse> {
-    this.logger.debug(`Updating reservation preferences for user: ${userId}`);
+async updateReservationPreferences(
+  userId: string,
+  updateDto: UpdateReservationPreferencesDto
+): Promise<ReservationPreferencesResponse> {
+  this.logger.debug(`Updating reservation preferences for user: ${userId}`);
 
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: ['bookingPreferences']
-    });
+  const user = await this.userRepository.findOne({
+    where: { id: userId },
+    relations: ['bookingPreferences']
+  });
 
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    let bookingPreferences = user.bookingPreferences;
-    if (!bookingPreferences) {
-      bookingPreferences = this.preferencesRepository.create({ userId: user.id });
-    }
-
-    this.profileMapper.updateBookingPreferencesFromDto(bookingPreferences, updateDto);
-    await this.preferencesRepository.save(bookingPreferences);
-
-    this.profileMapper.updateUserFromPreferencesDto(user, updateDto);
-    await this.userRepository.save(user);
-
-    const activeBooking = await this.profileDataProvider.getActiveBooking(userId);
-
-    return this.profileMapper.mapToReservationPreferencesResponse({
-      bookingPreferences,
-      user,
-      activeBooking,
-    });
+  if (!user) {
+    throw new NotFoundException('User not found');
   }
 
-  async updatePaymentInformation(
+  let bookingPreferences = user.bookingPreferences;
+  if (!bookingPreferences) {
+    bookingPreferences = this.preferencesRepository.create({ userId: user.id });
+  }
+
+  this.profileMapper.updateBookingPreferencesFromDto(bookingPreferences, updateDto);
+  await this.preferencesRepository.save(bookingPreferences);
+
+  this.logger.info(`Reservation preferences updated for user: ${userId}`);
+  return this.profileMapper.mapToReservationPreferencesOnlyResponse(bookingPreferences);
+}
+
+async updateStayInformation(
+  userId: string,
+  updateDto: UpdateStayInformationDto
+): Promise<StayInformationResponse> {
+  this.logger.debug(`Updating stay information for user: ${userId}`);
+
+  const user = await this.userRepository.findOne({ where: { id: userId } });
+  if (!user) {
+    throw new NotFoundException('User not found');
+  }
+
+  // Get active booking if exists
+  const activeBooking = await this.profileDataProvider.getActiveBooking(userId);
+
+  if (activeBooking) {
+    this.profileMapper.updateStayInformationInBooking(activeBooking, updateDto);
+    await this.bookingRepository.save(activeBooking);
+    this.logger.info(`Stay information updated in active booking for user: ${userId}`);
+  } else {
+    this.logger.warn(`No active booking found for user: ${userId}. Stay information not persisted.`);
+  }
+
+  return this.profileMapper.mapToStayInformationResponse(activeBooking, updateDto);
+}
+
+async updateAdditionalNotes(
+  userId: string,
+  updateDto: UpdateAdditionalNotesDto
+): Promise<AdditionalNotesResponse> {
+  this.logger.debug(`Updating additional notes for user: ${userId}`);
+
+  const user = await this.userRepository.findOne({
+    where: { id: userId },
+    relations: ['bookingPreferences']
+  });
+
+  if (!user) {
+    throw new NotFoundException('User not found');
+  }
+
+  // Update user VIP status and loyalty program
+  this.profileMapper.updateUserFromAdditionalNotesDto(user, updateDto);
+  await this.userRepository.save(user);
+
+  // Update booking preferences special requests if provided
+  let bookingPreferences = user.bookingPreferences;
+  if (!bookingPreferences) {
+    bookingPreferences = this.preferencesRepository.create({ userId: user.id });
+  }
+
+  if (updateDto.special_requests !== undefined) {
+    // Store as plain text in the specialRequests field
+    bookingPreferences.specialRequests = updateDto.special_requests as any;
+  }
+
+  await this.preferencesRepository.save(bookingPreferences);
+
+  this.logger.info(`Additional notes updated for user: ${userId}`);
+  return this.profileMapper.mapToAdditionalNotesResponse(user, bookingPreferences);
+}
+
+async updatePaymentInformation(
     userId: string,
     updateDto: UpdatePaymentInformationDto
   ): Promise<PaymentInformationResponse> {
