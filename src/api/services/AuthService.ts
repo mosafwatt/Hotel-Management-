@@ -40,7 +40,7 @@ export class AuthService {
     const { email, password, fullName, mobileNumber, passportNumber } = registerDto;
 
     // Check if user already exists in database (verified users)
-    const existingUser = await this.userRepository.findOne({
+      const existingUser = await this.userRepository.findOne({
       where: [{ email }, { mobileNumber }],
     });
 
@@ -51,9 +51,19 @@ export class AuthService {
       if (existingUser.mobileNumber === mobileNumber) {
         throw new ConflictException('Mobile number already exists');
       }
+      if (passportNumber && existingUser.passportId === passportNumber) {
+        throw new ConflictException('Passport number already exists');
+      }
     }
-    if(existingUser.passportId === passportNumber) {
-      throw new ConflictException('Passport number already exists');
+
+    if (passportNumber) {
+      const existingPassportUser = await this.userRepository.findOne({
+        where: { passportId: passportNumber },
+      });
+
+      if (existingPassportUser) {
+        throw new ConflictException('Passport number already exists');
+      }
     }
 
     // Check if unverified registration already in progress
