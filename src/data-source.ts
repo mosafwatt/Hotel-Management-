@@ -46,19 +46,19 @@ export const AppDataSource = new DataSource({
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
 
-  // ssl: isSSLRequired
-  //   ? {
-  //       rejectUnauthorized: false,
-  //     }
-  //   : false,
+  ssl: isSSLRequired
+    ? {
+        rejectUnauthorized: false,
+      }
+    : false,
 
-  // extra: isSSLRequired
-  //   ? {
-  //       ssl: {
-  //         require: true,
-  //         rejectUnauthorized: false,
-  //       },
-  //     }
-  //   : {},
+  extra: isSSLRequired
+    ? {
+        ssl: {
+          require: true,
+          rejectUnauthorized: false,
+        },
+      }
+    : {},
 });
 

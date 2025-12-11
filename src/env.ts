@@ -23,7 +23,7 @@ db: {
   database: process.env.DB_NAME,
   synchronize: process.env.DB_SYNCHRONIZE === 'true',
   logging: process.env.DB_LOGGING === 'true',
- // sslMode: process.env.DB_SSLMODE || 'required',
+ sslMode: process.env.DB_SSLMODE || 'required',
 },
 
   jwt: {
