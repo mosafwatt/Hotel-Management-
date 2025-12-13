@@ -10,6 +10,7 @@ import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 import { Package } from '../../models/Package.entity';
 import { LocalizationHelper } from '../../../common/helpers/localization.helper';
 import { PackageWithCalendarResponse } from './responses/PackageWithCalendarResponse';
+import { FullPackageResponse } from './responses/FullPackageResponse';
 
 @ApiTags('Packages')
 @Controller('packages')
@@ -102,7 +103,28 @@ export class PackagesController {
     return packages.map(pkg => this.mapPackageToResponse(pkg, lang, currency));
   }
 
-@Get(':id')
+   // ============ Helper Methods ============
+  private mapPackageToResponse(pkg: Package, lang: string, currency: string): PackageResponse {
+    const price = LocalizationHelper.getLocalizedPrice(pkg, currency);
+    const currencyStr = LocalizationHelper.getLocalizedCurrency(pkg, lang, currency);
+    const description = LocalizationHelper.getLocalizedField(pkg, 'description', lang);
+    const offerKind = LocalizationHelper.getLocalizedField(pkg, 'offerKind', lang);
+    const packages = LocalizationHelper.getLocalizedField(pkg, 'packages', lang);
+
+    return new PackageResponse(
+      pkg.id,
+      description,
+      price,
+      currencyStr,
+      pkg.image,
+      pkg.badge,
+      offerKind,
+      packages,
+      pkg.bedType
+    );
+  }
+
+  @Get(':id')
   @ApiOperation({ summary: 'Get package by ID with 12-month calendar' })
   @ApiHeader({ name: 'Accept-Language', required: false, example: 'en' })
   @ApiHeader({ name: 'Currency', required: false, example: 'SAR' })
@@ -115,12 +137,12 @@ export class PackagesController {
   ): Promise<PackageWithCalendarResponse> {
     const pkg = await this.packageService.findOne(id);
     const calendar = await this.packageService.getPackageCalendarForNext12Months(id, lang, currency);
-    const packageResponse = this.mapPackageToResponse(pkg, lang, currency);
+    const packageResponse = this.mapFullPackageToResponse(pkg, lang, currency);
 
     return new PackageWithCalendarResponse(packageResponse, calendar);
   }
 
-  private mapPackageToResponse(pkg: any, lang: string, currency: string): PackageResponse {
+  private mapFullPackageToResponse(pkg: any, lang: string, currency: string): FullPackageResponse {
     // Get localized fields
     const descriptionEn = pkg.descriptionEn || pkg.description || '';
     const descriptionAr = pkg.descriptionAr || pkg.description || '';
@@ -142,7 +164,7 @@ export class PackagesController {
     const formattedPriceSAR = parseFloat(priceSAR.toFixed(2));
     const formattedPriceUSD = parseFloat(priceUSD.toFixed(2));
 
-    return new PackageResponse(
+    return new FullPackageResponse(
       pkg.id,
       descriptionEn,
       descriptionAr,
@@ -162,5 +184,3 @@ export class PackagesController {
     );
   }
 }
-
-
