@@ -41,18 +41,19 @@ export class ProfileFormatter {
     return mapping[bedType] || bedType || '';
   }
 
-  formatPaymentMethod(method: string): string {
-    const mapping = {
-      'credit_card': 'Credit Card',
-      'debit_card': 'Debit Card',
-      'cash': 'Cash',
-      'online_payment': 'Online Payment',
-      'bank_transfer': 'Bank Transfer',
-      'pos_terminal': 'POS Terminal',
-      'loyalty_points': 'Loyalty Points',
-      'corporate_billing': 'Corporate Billing'
-    };
-    return mapping[method] || method || '';
+  formatPaymentMethod(paymentMethod?: string): string {
+    if (!paymentMethod) return '';
+
+    // Keep the enum value as-is
+    const method = paymentMethod.toLowerCase();
+
+    // Validate that it's a valid enum value, otherwise return empty
+    const validMethods = [
+      'credit_card', 'debit_card', 'cash', 'online_payment',
+      'bank_transfer', 'pos_terminal', 'loyalty_points', 'corporate_billing'
+    ];
+
+    return validMethods.includes(method) ? method : '';
   }
 
   formatVipStatus(vipStatus: string): string {
