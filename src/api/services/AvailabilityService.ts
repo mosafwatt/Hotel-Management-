@@ -141,6 +141,7 @@ private formatRoomDetails(room: Rooms): RoomDetails {
   // Format prices to 2 decimal places
   const formattedPriceSAR = parseFloat(priceSAR.toFixed(2));
   const formattedPriceUSD = parseFloat(priceUSD.toFixed(2));
+  const isAvailable = room.isAvailable !== undefined ? room.isAvailable : true;
 
   return new RoomDetails(
     room.id,
@@ -151,7 +152,7 @@ private formatRoomDetails(room: Rooms): RoomDetails {
     room.bedType || 'queen_bed',
     room.maxGuests || 2,
     room.roomCount || 1,
-    room.isAvailable || true,
+    isAvailable,
     room.season || 'medium',
     formattedPriceSAR,
     formattedPriceUSD,

@@ -58,7 +58,7 @@ export class RoomDetails {
 
   @ApiProperty({ example: false })
   showDosh: boolean;
-
+  
   @ApiProperty({ example: true })
   showWifi: boolean;
 
