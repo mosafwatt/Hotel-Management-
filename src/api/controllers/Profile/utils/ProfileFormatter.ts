@@ -43,11 +43,7 @@ export class ProfileFormatter {
 
   formatPaymentMethod(paymentMethod?: string): string {
     if (!paymentMethod) return '';
-
-    // Keep the enum value as-is
     const method = paymentMethod.toLowerCase();
-
-    // Validate that it's a valid enum value, otherwise return empty
     const validMethods = [
       'credit_card', 'debit_card', 'cash', 'online_payment',
       'bank_transfer', 'pos_terminal', 'loyalty_points', 'corporate_billing'

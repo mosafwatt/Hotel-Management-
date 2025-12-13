@@ -32,7 +32,7 @@ class PersonalDetails {
   })
   passport_number: string;
 
-  @ApiProperty({ example: '+201230455465' })
+   @ApiProperty({ example: '+201230455465' })
   contact_number: string;
 
   @ApiProperty({ example: 'ahmedhamdy@gmail.com' })
@@ -43,6 +43,18 @@ class PersonalDetails {
     nullable: true
   })
   profile_image: string;
+
+  @ApiProperty({
+    example: '+201112223334',
+    nullable: true
+  })
+  secondary_contact_number: string;
+
+  @ApiProperty({
+    example: 'secondary.email@gmail.com',
+    nullable: true
+  })
+  secondary_email: string;
 }
 
 class SystemMetadata {

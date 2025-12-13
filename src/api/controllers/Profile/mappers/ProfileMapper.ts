@@ -47,6 +47,8 @@ export class ProfileMapper {
         contact_number: this.formatter.formatPhoneNumber(user.mobileNumber),
         email_address: user.email || '',
         profile_image: user.profileImage || '',
+        secondary_contact_number: user.secondaryContactNumber,
+        secondary_email: user.secondaryEmail,
       },
       system_metadata: {
         createdAt: user.createdAt,
@@ -62,7 +64,7 @@ export class ProfileMapper {
     activeBooking: Booking;
     payments: Payment[];
     servicesUsed: ServiceUsage[];
-    staySummary: StaySummaryEntity; // Added staySummary
+    staySummary: StaySummaryEntity;
   }): CompleteCustomerProfileResponse {
     const { user, bookingPreferences, activeBooking, payments, servicesUsed, staySummary } = data;
 
@@ -87,6 +89,8 @@ export class ProfileMapper {
         passport_number: user.passportId || '',
         contact_number: this.formatter.formatPhoneNumber(user.mobileNumber),
         email_address: user.email || '',
+        secondary_contact_number: user.secondaryContactNumber,
+        secondary_email: user.secondaryEmail,
         profile_image: user.profileImage || '',
       },
       system_metadata: {
@@ -203,8 +207,8 @@ export class ProfileMapper {
     if (dto.date_of_birth) user.dateOfBirth = new Date(dto.date_of_birth);
     if (dto.nationality) user.nationality = dto.nationality;
     if (dto.passport_number) user.passportId = dto.passport_number;
-    if (dto.contact_number) user.mobileNumber = dto.contact_number;
-    if (dto.email_address) user.email = dto.email_address;
+    if (dto.secondary_contact_number) user.secondaryContactNumber = dto.secondary_contact_number;
+    if (dto.secondary_email) user.secondaryEmail = dto.secondary_email;
     if (dto.profile_image) user.profileImage = dto.profile_image;
     if (dto.profile_status) user.profileStatus = dto.profile_status as any;
   }

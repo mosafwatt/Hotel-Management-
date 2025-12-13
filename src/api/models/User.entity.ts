@@ -51,8 +51,6 @@ export class User {
   })
   profileStatus: 'active' | 'inactive';
 
-
-
   @Column({
     name: 'vip_status',
     type: 'enum',
@@ -66,6 +64,22 @@ export class User {
 
   @Column({ name: 'otp_expiry', type: 'timestamp', nullable: true })
   otpExpiry: Date;
+
+  @Column({
+    name: 'secondary_contact_number',
+    type: 'varchar',
+    length: 20,
+    nullable: true
+  })
+  secondaryContactNumber: string;
+
+  @Column({
+    name: 'secondary_email',
+    type: 'varchar',
+    length: 255,
+    nullable: true
+  })
+  secondaryEmail: string;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

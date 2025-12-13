@@ -40,6 +40,18 @@ class PersonalDetails {
     nullable: true
   })
   profile_image: string;
+
+  @ApiProperty({
+    example: '+201112223334',
+    nullable: true
+  })
+  secondary_contact_number: string;
+
+  @ApiProperty({
+    example: 'secondary.email@gmail.com',
+    nullable: true
+  })
+  secondary_email: string;
 }
 
 class SystemMetadata {
