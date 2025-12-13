@@ -108,7 +108,7 @@ export class RoomService {
       take: limit
     });
   }
-  
+
   async searchRooms(searchDto: RoomSearchDto): Promise<Rooms[]> {
     const queryBuilder = this.roomRepository.createQueryBuilder('room')
       .leftJoinAndSelect('room.building', 'building')

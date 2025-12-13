@@ -17,12 +17,10 @@ export class StayInformationResponse {
   number_of_nights: number;
 
   @ApiProperty({
-    example: { adults: 2, children: 1 }
+    example: 3,
+    description: 'Total number of guests (adults + children)'
   })
-  number_of_guests: {
-    adults: number;
-    children: number;
-  };
+  number_of_guests: number; 
 
   @ApiProperty({
     example: 'business_trip',

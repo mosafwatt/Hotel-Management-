@@ -37,18 +37,24 @@ export class UpdatePaymentInformationDto {
   @IsString()
   card_last_4_digits?: string;
 
-  @ApiProperty({ required: false, example: false })
+  @ApiProperty({
+    required: false,
+    example: 'yes',
+    enum: ['yes', 'no']
+  })
   @IsOptional()
-  @IsBoolean()
-  deposit_required?: boolean;
+  @IsString() 
+  @IsEnum(['yes', 'no'])
+  deposit_required?: string;
 
-  @ApiProperty({ required: false, example: 1000, description: 'Optional' })
-  @IsOptional()
-  @IsNumber()
-  amount?: number;
 
-  @ApiProperty({ required: false, example: '2024-04-12' })
-  @IsOptional()
-  @IsDateString()
-  payment_date?: string;
+  // @ApiProperty({ required: false, example: 1000, description: 'Optional' })
+  // @IsOptional()
+  // @IsNumber()
+  // amount?: number;
+
+  // @ApiProperty({ required: false, example: '2024-04-12' })
+  // @IsOptional()
+  // @IsDateString()
+  // payment_date?: string;
 }

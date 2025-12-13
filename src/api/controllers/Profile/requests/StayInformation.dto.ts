@@ -12,21 +12,21 @@ export class UpdateStayInformationDto {
   @IsDateString()
   check_out_date?: string;
 
-  @ApiProperty({ required: false, example: 2 })
+  @ApiProperty({ required: false, example: 3, description: 'Total number of guests' })
   @IsOptional()
   @IsNumber()
-  number_of_adults?: number;
+  number_of_guests?: number;
 
-  @ApiProperty({ required: false, example: 1 })
+    @ApiProperty({ required: false, example: 3, description: 'Total number of nights' })
   @IsOptional()
   @IsNumber()
-  number_of_children?: number;
+  number_of_nights?: number;
 
-  @ApiProperty({ required: false, example: 'business_trip' })
-  @IsOptional()
-  stay_purpose?: string;
+  // @ApiProperty({ required: false, example: 'business_trip' })
+  // @IsOptional()
+  // stay_purpose?: string;
 
-  @ApiProperty({ required: false, example: 'monthly' })
-  @IsOptional()
-  stay_frequency?: string;
+  // @ApiProperty({ required: false, example: 'monthly' })
+  // @IsOptional()
+  // stay_frequency?: string;
 }

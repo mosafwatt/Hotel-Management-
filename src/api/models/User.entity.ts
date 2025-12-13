@@ -3,6 +3,7 @@ import { RefreshToken } from './RefreshToken.entity';
 import { BookingPreferences } from './BookingPreferences.entity';
 import { Booking } from './Booking.entity';
 import { Cart } from './Cart.entity';
+import { StaySummary } from './StaySummary.entity';
 
 @Entity('users')
 export class User {
@@ -50,6 +51,8 @@ export class User {
   })
   profileStatus: 'active' | 'inactive';
 
+
+
   @Column({
     name: 'vip_status',
     type: 'enum',
@@ -75,6 +78,9 @@ export class User {
 
   @OneToOne(() => BookingPreferences, (preferences) => preferences.user)
   bookingPreferences: BookingPreferences;
+
+  @OneToMany(() => StaySummary, (staySummary) => staySummary.user)
+  staySummaries: StaySummary[];
 
   @OneToMany(() => Booking, (booking) => booking.user)
   bookings: Booking[];

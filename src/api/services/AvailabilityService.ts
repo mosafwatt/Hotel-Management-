@@ -10,6 +10,11 @@ import { DateHelper } from '../../common/helpers/date.helper';
 import { LocalizationHelper } from '../../common/helpers/localization.helper';
 import { MONTH_NAMES_EN, MONTH_NAMES_AR, MAX_CONSECUTIVE_MONTHS } from '../../common/constants/month.constants';
 import { BOOKING_STATUSES } from '../../common/constants/booking.constants';
+import { mapUserFacilitiesToDbFilters } from '../controllers/Rooms/mappers/facility-mapping';
+import { RoomMonthResponse } from '../controllers/Rooms/responses/CalendarAvailabilityResponse';
+import { RoomWithCalendarResponse } from '../controllers/Rooms/responses/RoomFullResponse';
+import { RoomMonthCalendarItem } from '../controllers/Rooms/responses/RoomMonthCalendarResponse';
+import { RoomDetails } from '../controllers/Rooms/responses/RoomFullResponse';
 
 @Injectable()
 export class AvailabilityService {
@@ -106,6 +111,56 @@ export class AvailabilityService {
     return { isAvailable: false, conflicts };
   }
 
+  async getRoomWithCalendar(roomId: string, lang: string = 'en'): Promise<RoomWithCalendarResponse> {
+  const room = await this.roomRepository.findOne({
+    where: { id: roomId, isActive: true },
+    relations: ['building'] // Add building relation if needed
+  });
+
+  if (!room) {
+    throw new NotFoundException('Room not found');
+  }
+
+  // Get calendar months
+  const calendar = await this.getRoomCalendarForNext12Months(roomId, lang);
+
+  // Format room details
+  const roomDetails = this.formatRoomDetails(room, lang);
+
+  return new RoomWithCalendarResponse(roomDetails, calendar);
+}
+
+private formatRoomDetails(room: Rooms, lang: string = 'en'): RoomDetails {
+  // Determine price and currency based on locale
+  const price = lang === 'ar' ? room.priceSar : room.priceUsd;
+  const currency = lang === 'ar' ?
+    (lang === 'ar' ? room.currencySarAr : room.currencySarEn) :
+    (lang === 'ar' ? room.currencyUSDAr : room.currencyUSDEn);
+
+  // Format price string
+  const priceString = lang === 'ar' ?
+    `${price} ${currency}` :
+    `${currency} ${price}`;
+
+  return new RoomDetails(
+    room.id,
+    lang === 'ar' ? room.nameAr : room.nameEn,
+    room.buildingType,
+    room.roomType,
+    room.bedType,
+    room.maxGuests,
+    room.roomCount,
+    room.isAvailable,
+    room.season,
+    priceString,
+    currency,
+    room.mainImage,
+    room.showScreen,
+    room.showDosh,
+    room.showWifi
+  );
+}
+
   // ============ Available Rooms for Period ============
   async getAvailableRoomsForPeriod(building: BuildingType, checkinMonth: string, checkoutMonth: string, filters?: any) {
     const buildingData = await this.buildingRepository.findOne({
@@ -151,7 +206,14 @@ export class AvailabilityService {
   }
 
   // ============ Calendar Availability ============
-  async getCalendarAvailabilityByMonth(building: BuildingType, selectedMonths: string[], facilities?: string[], lang = 'en', currency = 'SAR') {
+
+  async getCalendarAvailabilityByMonth(
+    building: BuildingType,
+    selectedMonths: string[],
+    facilities?: string[], // This will be UserFacility enum values
+    lang = 'en',
+    currency = 'SAR'
+  ) {
     if (!selectedMonths?.length) {
       throw new BadRequestException('No months selected');
     }
@@ -165,95 +227,103 @@ export class AvailabilityService {
       return { building, months: this.createEmptyMonthsResponse(selectedMonths, lang) };
     }
 
+    // Map user facilities to database filters
+    const dbFilters = mapUserFacilitiesToDbFilters(facilities || []);
+
     const monthsData = await Promise.all(
-      selectedMonths.map((monthStr, idx) => this.processMonth(monthStr, idx, buildingData.rooms, facilities, lang, currency))
+      selectedMonths.map((monthStr, idx) =>
+        this.processMonth(monthStr, idx, buildingData.rooms, dbFilters, lang, currency)
+      )
     );
 
     return { building, months: monthsData };
   }
 
-  async getRoomCalendarForNext12Months(roomId: string, lang: string = 'en'): Promise<any[]> {
-    const room = await this.roomRepository.findOne({
-      where: { id: roomId, isActive: true }
-    });
+async getRoomCalendarForNext12Months(roomId: string, lang: string = 'en'): Promise<RoomMonthCalendarItem[]> {
+  const room = await this.roomRepository.findOne({
+    where: { id: roomId, isActive: true }
+  });
 
-    if (!room) {
-      throw new NotFoundException('Room not found');
-    }
-
-    // Generate next 12 months starting from current month
-    const months = this.generateNext12Months();
-    const currentDate = new Date();
-    const currentYear = currentDate.getFullYear();
-    const currentMonth = currentDate.getMonth(); // 0-indexed
-
-    const monthsData: any[] = [];
-
-    // Get all bookings for the room in the next 12 months
-    const yearEnd = new Date(currentYear + 1, currentMonth, 31, 23, 59, 59, 999);
-    const bookings = await this.bookingRepository.find({
-      where: {
-        roomId,
-        status: In(BOOKING_STATUSES),
-        checkInDate: LessThan(yearEnd),
-        checkOutDate: MoreThan(currentDate)
-      },
-      order: { checkInDate: 'ASC' }
-    });
-
-    // Process each month
-    for (let i = 0; i < 12; i++) {
-      const totalMonth = currentMonth + i;
-      const year = currentYear + Math.floor(totalMonth / 12);
-      const monthNumber = (totalMonth % 12) + 1; // 1-indexed month
-      const monthStr = `${year}-${monthNumber.toString().padStart(2, '0')}`;
-
-      // Get month boundaries
-      const monthStart = DateHelper.getMonthStart(year, monthNumber);
-      const monthEnd = DateHelper.getMonthEnd(year, monthNumber);
-
-      // Check if room is generally available
-      const isRoomAvailable = room.isAvailable;
-
-      // Check if there are bookings for this month
-      const monthBookings = bookings.filter(b =>
-        b.checkInDate < monthEnd && b.checkOutDate > monthStart
-      );
-
-      // Determine if month is disabled
-      let disabled = false;
-      let disabledReason = '';
-
-      if (!isRoomAvailable) {
-        disabled = true;
-        disabledReason = 'Room is currently unavailable';
-      } else if (monthBookings.length > 0) {
-        // Check if the room is fully booked for the entire month
-        const isFullyBooked = this.isRoomFullyBookedForMonth(monthBookings, monthStart, monthEnd);
-        if (isFullyBooked) {
-          disabled = true;
-          disabledReason = 'Room is fully booked for this month';
-        }
-      }
-
-      // Get localized month name
-      const monthNames = lang === 'ar' ? MONTH_NAMES_AR : MONTH_NAMES_EN;
-      const monthIndex = monthNumber - 1;
-
-      monthsData.push({
-        id: monthStr,
-        monthIndex: i, // 0-11 index for the 12-month period
-        label: monthNames[monthIndex],
-        labelAr: MONTH_NAMES_AR[monthIndex],
-        year,
-        monthNumber,
-        disabled,
-        disabledReason: disabled ? disabledReason : undefined
-      });
-    }
-
-    return monthsData;
+  if (!room) {
+    throw new NotFoundException('Room not found');
   }
+
+  // Generate next 12 months starting from current month
+  const months = this.generateNext12Months();
+  const currentDate = new Date();
+  const currentYear = currentDate.getFullYear();
+  const currentMonth = currentDate.getMonth(); // 0-indexed
+
+  const monthsData: RoomMonthCalendarItem[] = [];
+
+  // Get all bookings for the room in the next 12 months
+  const yearEnd = new Date(currentYear + 1, currentMonth, 31, 23, 59, 59, 999);
+  const bookings = await this.bookingRepository.find({
+    where: {
+      roomId,
+      status: In(BOOKING_STATUSES),
+      checkInDate: LessThan(yearEnd),
+      checkOutDate: MoreThan(currentDate)
+    },
+    order: { checkInDate: 'ASC' }
+  });
+
+  // Process each month
+  for (let i = 0; i < 12; i++) {
+    const totalMonth = currentMonth + i;
+    const year = currentYear + Math.floor(totalMonth / 12);
+    const monthNumber = (totalMonth % 12) + 1; // 1-indexed month
+    const monthStr = `${year}-${monthNumber.toString().padStart(2, '0')}`;
+
+    // Get month boundaries
+    const monthStart = DateHelper.getMonthStart(year, monthNumber);
+    const monthEnd = DateHelper.getMonthEnd(year, monthNumber);
+
+    // Check if room is generally available
+    const isRoomAvailable = room.isAvailable;
+
+    // Check if there are bookings for this month
+    const monthBookings = bookings.filter(b =>
+      b.checkInDate < monthEnd && b.checkOutDate > monthStart
+    );
+
+    // Determine if month is disabled
+    let disabled = false;
+    let disabledReason = '';
+
+    if (!isRoomAvailable) {
+      disabled = true;
+      disabledReason = 'Room is currently unavailable';
+    } else if (monthBookings.length > 0) {
+      // Check if the room is fully booked for the entire month
+      const isFullyBooked = this.isRoomFullyBookedForMonth(monthBookings, monthStart, monthEnd);
+      if (isFullyBooked) {
+        disabled = true;
+        disabledReason = 'Room is fully booked for this month';
+      }
+    }
+
+    // Get localized month name
+    const monthNames = lang === 'ar' ? MONTH_NAMES_AR : MONTH_NAMES_EN;
+    const monthIndex = monthNumber - 1;
+
+    // Use Arabic month names if needed
+    const arabicMonthNames = MONTH_NAMES_AR; // Define this constant somewhere
+
+    monthsData.push(new RoomMonthCalendarItem(
+      monthStr,
+      i, // 0-11 index for the 12-month period
+      monthNames[monthIndex],
+      arabicMonthNames[monthIndex],
+      year,
+      monthNumber,
+      disabled,
+      disabled ? disabledReason : undefined
+    ));
+  }
+
+  return monthsData;
+}
 
   // ============ Monthly Availability by Facilities ============
   async getMonthlyAvailabilityByFacilities(building: BuildingType, facilities?: string[], year?: number, lang = 'en') {
@@ -621,43 +691,98 @@ export class AvailabilityService {
     return bookings.filter(b => b.checkInDate <= date && b.checkOutDate > date && b.roomId && roomIds.includes(b.roomId)).length;
   }
 
-   private async processMonth(monthStr: string, index: number, rooms: Rooms[], facilities: string[] | undefined, lang: string, currency: string) {
-    const [year, month] = monthStr.split('-').map(Number);
-    const startDate = DateHelper.getMonthStart(year, month);
-    const endDate = DateHelper.getMonthEnd(year, month);
-    const monthInfo = this.getMonthInfo(new Date(year, month - 1), lang);
+private async processMonth(
+  monthStr: string,
+  index: number,
+  rooms: Rooms[],
+  dbFilters: { facilityTypes: string[], facilityIds: string[], roomProperties: string[] }, // Changed parameter type
+  lang: string,
+  currency: string
+) {
+  const [year, month] = monthStr.split('-').map(Number);
+  const startDate = DateHelper.getMonthStart(year, month);
+  const endDate = DateHelper.getMonthEnd(year, month);
+  const monthLabel = this.getMonthLabel(monthStr, lang);
 
-    const roomIds = rooms.map(r => r.id);
-    const conflictingBookings = await this.getConflictingBookings(roomIds, startDate, endDate);
-    const bookedRoomIds = new Set(conflictingBookings.map(b => b.roomId).filter(Boolean));
+  const roomIds = rooms.map(r => r.id);
+  const conflictingBookings = await this.getConflictingBookings(roomIds, startDate, endDate);
+  const bookedRoomIds = new Set(conflictingBookings.map(b => b.roomId).filter(Boolean));
 
-    let availableRooms = rooms.filter(r => r.isActive && r.isAvailable && !bookedRoomIds.has(r.id));
+  let availableRooms = rooms.filter(r => r.isActive && r.isAvailable && !bookedRoomIds.has(r.id));
 
-    if (facilities?.length) {
-      availableRooms = availableRooms.filter(r =>
-        r.facilities && facilities.every(fId => r.facilities.some(f => f.id === fId))
-      );
-    }
+  // Apply facility filters if any exist
+  if (dbFilters.facilityTypes.length > 0 || dbFilters.facilityIds.length > 0 || dbFilters.roomProperties.length > 0) {
+    availableRooms = availableRooms.filter(room => {
+      // Check room properties (e.g., showWifi)
+      if (dbFilters.roomProperties.length > 0) {
+        const hasRoomProperty = dbFilters.roomProperties.some(prop => {
+          return room[prop] === true;
+        });
+        if (!hasRoomProperty) return false;
+      }
 
-    const roomsResponse = availableRooms.map(r => ({
-      id: r.id,
-      name: LocalizationHelper.getLocalizedField(r, 'name', lang),
-      nameAr: r.nameAr,
-      roomType: r.roomType,
-      bedType: r.bedType,
-      maxGuests: r.maxGuests,
-      roomCount: r.roomCount,
-      isAvailable: r.isAvailable && !bookedRoomIds.has(r.id),
-      season: r.season,
-      price: { sar: Number(r.priceSar), usd: Number(r.priceUsd) },
-      currency: LocalizationHelper.getLocalizedCurrency(r, lang, currency),
-      mainImage: r.mainImage,
-      facilities: r.facilities?.map(f => LocalizationHelper.getLocalizedField(f, 'title', lang)) || [],
-      rating: 5
-    }));
+      // Check facility types
+      if (dbFilters.facilityTypes.length > 0 && room.facilities) {
+        const roomFacilityTypes = room.facilities.map(f => f.facilityType);
+        const hasFacilityType = dbFilters.facilityTypes.some(type =>
+        roomFacilityTypes.includes(type as any)
+        );
+        if (!hasFacilityType) return false;
+      }
 
-    return { id: monthStr, monthIndex: index, label: monthInfo.label, year, roomsCount: roomsResponse.length, rooms: roomsResponse };
+      // Check specific facility IDs
+      if (dbFilters.facilityIds.length > 0 && room.facilities) {
+        const roomFacilityIds = room.facilities.map(f => f.id);
+        const hasFacilityId = dbFilters.facilityIds.some(id =>
+          roomFacilityIds.includes(id)
+        );
+        if (!hasFacilityId) return false;
+      }
+
+      return true;
+    });
   }
+
+  // Format rooms according to RoomMonthResponse
+  const roomsResponse = availableRooms.map(room => {
+    // Get price based on currency
+    const price = currency === 'USD' ? room.priceUsd : room.priceSar;
+    const priceCurrency = currency === 'USD' ?
+      (lang === 'ar' ? room.currencyUSDAr : room.currencyUSDEn) :
+      (lang === 'ar' ? room.currencySarAr : room.currencySarEn);
+
+    // Format price string
+    const priceString = lang === 'ar' ?
+      `${price} ${priceCurrency}` :
+      `${priceCurrency} ${price}`;
+
+    return new RoomMonthResponse(
+      room.id,
+      lang === 'ar' ? room.nameAr : room.nameEn,
+      room.roomType,
+      room.bedType,
+      room.maxGuests,
+      room.roomCount,
+      room.isAvailable && !bookedRoomIds.has(room.id),
+      room.season,
+      priceString,
+      priceCurrency,
+      room.mainImage,
+      room.showScreen,
+      room.showDosh,
+      room.showWifi
+    );
+  });
+
+  return {
+    id: monthStr,
+    monthIndex: index,
+    label: monthLabel,
+    year,
+    roomsCount: roomsResponse.length,
+    rooms: roomsResponse
+  };
+}
 
   private getMonthInfo(date: Date, lang: string): { label: string } {
     const monthIndex = date.getMonth();
@@ -673,21 +798,35 @@ export class AvailabilityService {
   }
 
   // Helper method to generate next 12 months
-private generateNext12Months(): { year: number; month: number }[] {
-  const months: { year: number; month: number }[] = [];
+private generateNext12Months(): string[] {
+  const months: string[] = [];
+  const monthLabels = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
   const currentDate = new Date();
-  const currentYear = currentDate.getFullYear();
-  const currentMonth = currentDate.getMonth(); // 0-indexed
 
   for (let i = 0; i < 12; i++) {
-    const totalMonth = currentMonth + i;
-    const year = currentYear + Math.floor(totalMonth / 12);
-    const month = (totalMonth % 12) + 1; // Convert to 1-indexed
-
-    months.push({ year, month });
+    const date = new Date(currentDate.getFullYear(), currentDate.getMonth() + i, 1);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    months.push(`${year}-${month}`);
   }
 
   return months;
+}
+
+private getMonthLabel(monthStr: string, lang: string = 'en'): string {
+  const [year, month] = monthStr.split('-').map(Number);
+  const monthIndex = month - 1;
+
+  const monthLabels = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  return monthLabels[monthIndex];
 }
 
 // Helper method to check if room is fully booked for a month

@@ -26,10 +26,10 @@ class PaymentInformation {
   card_last_4_digits: string;
 
   @ApiProperty({
-    example: true,
-    default: false
+    example: 'yes',
+    enum: ['yes', 'no']
   })
-  deposit_required: boolean;
+  deposit_required: string;
 }
 
 export class PaymentInformationResponse {

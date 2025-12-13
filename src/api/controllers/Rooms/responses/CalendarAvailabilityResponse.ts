@@ -8,9 +8,6 @@ export class RoomMonthResponse {
   @ApiProperty({ example: 'Deluxe Room' })
   name: string;
 
-  @ApiProperty({ example: 'غرفة ديلوكس' })
-  nameAr: string;
-
   @ApiProperty({ example: 'deluxe' })
   roomType: string;
 
@@ -29,48 +26,42 @@ export class RoomMonthResponse {
   @ApiProperty({ example: 'medium' })
   season: string;
 
-  @ApiProperty({
-    example: { sar: 500, usd: 133 }
-  })
-  price: {
-    sar: number;
-    usd: number;
-  };
+  @ApiProperty({ example: '500 ر.س' }) // Single price string
+  price: string;
 
-  @ApiProperty({ example: 'SAR' })
+  @ApiProperty({ example: 'ر.س' })
   currency: string;
 
   @ApiProperty({ example: 'https://example.com/image.jpg' })
   mainImage: string;
 
-  @ApiProperty({
-    example: ['wifi', 'food', 'roomService'],
-    isArray: true
-  })
-  facilities: string[];
+  @ApiProperty({ example: true })
+  showScreen: boolean;
 
-  @ApiProperty({ example: 5 })
-  rating: number;
+  @ApiProperty({ example: false })
+  showDosh: boolean;
+
+  @ApiProperty({ example: true })
+  showWifi: boolean;
 
   constructor(
     id: string,
     name: string,
-    nameAr: string,
     roomType: string,
     bedType: string,
     maxGuests: number,
     roomCount: number,
     isAvailable: boolean,
     season: string,
-    price: { sar: number; usd: number },
+    price: string,
     currency: string,
     mainImage: string,
-    facilities: string[],
-    rating: number = 5
+    showScreen: boolean,
+    showDosh: boolean,
+    showWifi: boolean
   ) {
     this.id = id;
     this.name = name;
-    this.nameAr = nameAr;
     this.roomType = roomType;
     this.bedType = bedType;
     this.maxGuests = maxGuests;
@@ -80,10 +71,12 @@ export class RoomMonthResponse {
     this.price = price;
     this.currency = currency;
     this.mainImage = mainImage;
-    this.facilities = facilities;
-    this.rating = rating;
+    this.showScreen = showScreen;
+    this.showDosh = showDosh;
+    this.showWifi = showWifi;
   }
 }
+
 
 export class MonthDataResponse {
   @ApiProperty({ example: '2025-02' })
@@ -119,6 +112,8 @@ export class MonthDataResponse {
     this.roomsCount = roomsCount;
     this.rooms = rooms;
   }
+
+
 }
 
 export class CalendarAvailabilityResponse {
@@ -129,7 +124,7 @@ export class CalendarAvailabilityResponse {
   @IsOptional()
   months: MonthDataResponse[];
 
-  @ApiProperty({ example: ['facility-1-uuid', 'facility-2-uuid'] })
+  @ApiProperty({ example: ['food', 'wifi', 'laundry'] })
   appliedFilters: {
     facilities: string[];
   };

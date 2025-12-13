@@ -17,6 +17,8 @@ import { UpdateStayInformationDto } from './requests/StayInformation.dto';
 import { UpdateAdditionalNotesDto } from './requests/AdditionalNotes.dto';
 import { StayInformationResponse } from './responses/StayInformationResponse';
 import { AdditionalNotesResponse } from './responses/AdditionalNotes.response';
+import { StaySummaryResponse } from './responses/StaySummaryResponse';
+import { UpdateStaySummaryDto } from './requests/StaySummary.dto';
 
 
 @ApiTags('Profile')
@@ -144,6 +146,22 @@ export class ProfileController {
     @Body() updateDto: UpdatePaymentInformationDto
   ): Promise<PaymentInformationResponse> {
     return this.profileService.updatePaymentInformation(req.user.id, updateDto);
+  }
+
+    @Put('stay-summary')
+  @ApiOperation({
+    summary: 'Update stay summary information'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Stay summary updated successfully',
+    type: StaySummaryResponse
+  })
+  async updateStaySummary(
+    @Request() req,
+    @Body() updateDto: UpdateStaySummaryDto
+  ): Promise<StaySummaryResponse> {
+    return this.profileService.updateStaySummary(req.user.id, updateDto);
   }
 
   @Delete('image')

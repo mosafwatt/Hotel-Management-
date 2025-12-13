@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../models/User.entity';
@@ -6,6 +6,7 @@ import { BookingPreferences } from '../models/BookingPreferences.entity';
 import { Booking } from '../models/Booking.entity';
 import { Payment } from '../models/Payment.entity';
 import { ServiceUsage } from '../models/ServiceUsage.entity';
+import { StaySummary } from '../models/StaySummary.entity'; // Add this import
 import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesProvider';
 import { Logger } from '../../lib/logger';
 import { BasicProfileResponse } from '../controllers/Profile/responses/BasicProfileResponse';
@@ -14,7 +15,7 @@ import { PaymentInformationResponse } from '../controllers/Profile/responses/Pay
 import { ReservationPreferencesResponse } from '../controllers/Profile/responses/ReservationPreferences.response';
 import { PersonalDetailsResponse } from '../controllers/Profile/responses/PersonalDetailsResponse';
 import { SuccessMessageResponse } from '../controllers/responses/SuccessMessageResponse';
-import { PaymentHistoryResponse, StaySummary } from '../controllers/Profile/responses/PaymentHistoryResponse';
+import { PaymentHistoryResponse, StaySummary as StaySummaryType } from '../controllers/Profile/responses/PaymentHistoryResponse';
 import { UpdatePersonalDetailsDto } from '../controllers/Profile/requests/PersonalDetails.dto';
 import { UpdatePaymentInformationDto } from '../controllers/Profile/requests/PaymentInformation.dto';
 import { UpdateReservationPreferencesDto } from '../controllers/Profile/requests/ReservationPreferences.dto';
@@ -25,6 +26,8 @@ import { UpdateAdditionalNotesDto } from '../controllers/Profile/requests/Additi
 import { AdditionalNotesResponse } from '../controllers/Profile/responses/AdditionalNotes.response';
 import { UpdateStayInformationDto } from '../controllers/Profile/requests/StayInformation.dto';
 import { StayInformationResponse } from '../controllers/Profile/responses/StayInformationResponse';
+import { UpdateStaySummaryDto } from '../controllers/Profile/requests/StaySummary.dto';
+import { StaySummaryResponse } from '../controllers/Profile/responses/StaySummaryResponse';
 
 @Injectable()
 export class ProfileService {
@@ -41,6 +44,8 @@ export class ProfileService {
     private paymentRepository: Repository<Payment>,
     @InjectRepository(ServiceUsage)
     private serviceUsageRepository: Repository<ServiceUsage>,
+    @InjectRepository(StaySummary)
+    private staySummaryRepository: Repository<StaySummary>,
     private digitalOceanSpacesProvider: DigitalOceanSpacesProvider,
     private profileMapper: ProfileMapper,
     private profileDataProvider: ProfileDataProvider,
@@ -89,13 +94,13 @@ export class ProfileService {
       await this.userRepository.save(user);
 
       this.logger.info(`Profile image updated for user: ${userId}`);
-      return{
+      return {
         id: user.id,
         full_name: user.fullName,
         phone_number: user.mobileNumber,
         image_url: user.profileImage,
         profile_status: user.profileStatus,
-      }
+      };
     } catch (error) {
       this.logger.error('Failed to upload profile image', { userId, error: error.message });
       throw new BadRequestException(`Failed to upload profile image: ${error.message}`);
@@ -107,7 +112,7 @@ export class ProfileService {
 
     const user = await this.userRepository.findOne({
       where: { id: userId },
-      relations: ['bookingPreferences'],
+      relations: ['bookingPreferences', 'staySummaries'],
     });
 
     if (!user) {
@@ -122,12 +127,18 @@ export class ProfileService {
       this.profileDataProvider.getUserServices(userId),
     ]);
 
+    // Get the latest stay summary
+    const latestStaySummary = user.staySummaries && user.staySummaries.length > 0
+      ? user.staySummaries[user.staySummaries.length - 1] // Get the latest one
+      : null;
+
     return this.profileMapper.mapToCompleteProfile({
       user,
       bookingPreferences: user.bookingPreferences,
       activeBooking,
       payments,
       servicesUsed,
+      staySummary: latestStaySummary, 
     });
   }
 
@@ -148,95 +159,94 @@ export class ProfileService {
     return this.profileMapper.mapToPersonalDetailsResponse(user);
   }
 
-async updateReservationPreferences(
-  userId: string,
-  updateDto: UpdateReservationPreferencesDto
-): Promise<ReservationPreferencesResponse> {
-  this.logger.debug(`Updating reservation preferences for user: ${userId}`);
+  async updateReservationPreferences(
+    userId: string,
+    updateDto: UpdateReservationPreferencesDto
+  ): Promise<ReservationPreferencesResponse> {
+    this.logger.debug(`Updating reservation preferences for user: ${userId}`);
 
-  const user = await this.userRepository.findOne({
-    where: { id: userId },
-    relations: ['bookingPreferences']
-  });
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+      relations: ['bookingPreferences']
+    });
 
-  if (!user) {
-    throw new NotFoundException('User not found');
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    let bookingPreferences = user.bookingPreferences;
+    if (!bookingPreferences) {
+      bookingPreferences = this.preferencesRepository.create({ userId: user.id });
+    }
+
+    this.profileMapper.updateBookingPreferencesFromDto(bookingPreferences, updateDto);
+    await this.preferencesRepository.save(bookingPreferences);
+
+    this.logger.info(`Reservation preferences updated for user: ${userId}`);
+    return this.profileMapper.mapToReservationPreferencesOnlyResponse(bookingPreferences);
   }
 
-  let bookingPreferences = user.bookingPreferences;
-  if (!bookingPreferences) {
-    bookingPreferences = this.preferencesRepository.create({ userId: user.id });
+  async updateStayInformation(
+    userId: string,
+    updateDto: UpdateStayInformationDto
+  ): Promise<StayInformationResponse> {
+    this.logger.debug(`Updating stay information for user: ${userId}`);
+
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Get active booking if exists
+    const activeBooking = await this.profileDataProvider.getActiveBooking(userId);
+
+    if (activeBooking) {
+      this.profileMapper.updateStayInformationInBooking(activeBooking, updateDto);
+      await this.bookingRepository.save(activeBooking);
+      this.logger.info(`Stay information updated in active booking for user: ${userId}`);
+    } else {
+      this.logger.warn(`No active booking found for user: ${userId}. Stay information not persisted.`);
+    }
+
+    return this.profileMapper.mapToStayInformationResponse(activeBooking, updateDto);
   }
 
-  this.profileMapper.updateBookingPreferencesFromDto(bookingPreferences, updateDto);
-  await this.preferencesRepository.save(bookingPreferences);
+  async updateAdditionalNotes(
+    userId: string,
+    updateDto: UpdateAdditionalNotesDto
+  ): Promise<AdditionalNotesResponse> {
+    this.logger.debug(`Updating additional notes for user: ${userId}`);
 
-  this.logger.info(`Reservation preferences updated for user: ${userId}`);
-  return this.profileMapper.mapToReservationPreferencesOnlyResponse(bookingPreferences);
-}
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+      relations: ['bookingPreferences']
+    });
 
-async updateStayInformation(
-  userId: string,
-  updateDto: UpdateStayInformationDto
-): Promise<StayInformationResponse> {
-  this.logger.debug(`Updating stay information for user: ${userId}`);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
 
-  const user = await this.userRepository.findOne({ where: { id: userId } });
-  if (!user) {
-    throw new NotFoundException('User not found');
+    // Update user VIP status and loyalty program
+    this.profileMapper.updateUserFromAdditionalNotesDto(user, updateDto);
+    await this.userRepository.save(user);
+
+    // Update booking preferences special requests if provided
+    let bookingPreferences = user.bookingPreferences;
+    if (!bookingPreferences) {
+      bookingPreferences = this.preferencesRepository.create({ userId: user.id });
+    }
+
+    if (updateDto.special_requests !== undefined) {
+      bookingPreferences.specialRequests = updateDto.special_requests as any;
+    }
+
+    await this.preferencesRepository.save(bookingPreferences);
+
+    this.logger.info(`Additional notes updated for user: ${userId}`);
+    return this.profileMapper.mapToAdditionalNotesResponse(user, bookingPreferences);
   }
 
-  // Get active booking if exists
-  const activeBooking = await this.profileDataProvider.getActiveBooking(userId);
-
-  if (activeBooking) {
-    this.profileMapper.updateStayInformationInBooking(activeBooking, updateDto);
-    await this.bookingRepository.save(activeBooking);
-    this.logger.info(`Stay information updated in active booking for user: ${userId}`);
-  } else {
-    this.logger.warn(`No active booking found for user: ${userId}. Stay information not persisted.`);
-  }
-
-  return this.profileMapper.mapToStayInformationResponse(activeBooking, updateDto);
-}
-
-async updateAdditionalNotes(
-  userId: string,
-  updateDto: UpdateAdditionalNotesDto
-): Promise<AdditionalNotesResponse> {
-  this.logger.debug(`Updating additional notes for user: ${userId}`);
-
-  const user = await this.userRepository.findOne({
-    where: { id: userId },
-    relations: ['bookingPreferences']
-  });
-
-  if (!user) {
-    throw new NotFoundException('User not found');
-  }
-
-  // Update user VIP status and loyalty program
-  this.profileMapper.updateUserFromAdditionalNotesDto(user, updateDto);
-  await this.userRepository.save(user);
-
-  // Update booking preferences special requests if provided
-  let bookingPreferences = user.bookingPreferences;
-  if (!bookingPreferences) {
-    bookingPreferences = this.preferencesRepository.create({ userId: user.id });
-  }
-
-  if (updateDto.special_requests !== undefined) {
-    // Store as plain text in the specialRequests field
-    bookingPreferences.specialRequests = updateDto.special_requests as any;
-  }
-
-  await this.preferencesRepository.save(bookingPreferences);
-
-  this.logger.info(`Additional notes updated for user: ${userId}`);
-  return this.profileMapper.mapToAdditionalNotesResponse(user, bookingPreferences);
-}
-
-async updatePaymentInformation(
+  async updatePaymentInformation(
     userId: string,
     updateDto: UpdatePaymentInformationDto
   ): Promise<PaymentInformationResponse> {
@@ -247,6 +257,44 @@ async updatePaymentInformation(
 
     await this.paymentRepository.save(paymentRecord);
     return this.profileMapper.mapToPaymentInformationResponse(paymentRecord);
+  }
+
+  async updateStaySummary(
+    userId: string,
+    updateDto: UpdateStaySummaryDto
+  ): Promise<StaySummaryResponse> {
+    this.logger.debug(`Updating stay summary for user: ${userId}`);
+
+    const user = await this.userRepository.findOne({
+      where: { id: userId }
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Find existing stay summary for user
+    let staySummary = await this.staySummaryRepository.findOne({
+      where: { userId },
+      order: { updatedAt: 'DESC' }
+    });
+
+    if (staySummary) {
+      // Update existing stay summary
+      this.profileMapper.updateStaySummaryEntity(staySummary, updateDto);
+    } else {
+      // Create new stay summary
+      const staySummaryData = this.profileMapper.mapDtoToStaySummaryEntity(updateDto);
+      staySummary = this.staySummaryRepository.create({
+        userId,
+        ...staySummaryData
+      });
+    }
+
+    await this.staySummaryRepository.save(staySummary);
+    this.logger.info(`Stay summary updated for user: ${userId}`);
+
+    return this.profileMapper.mapToStaySummaryResponse(staySummary);
   }
 
   async deleteProfileImage(userId: string): Promise<SuccessMessageResponse> {
@@ -283,7 +331,7 @@ async updatePaymentInformation(
     return { profileImage: user.profileImage };
   }
 
-async getPaymentHistory(userId: string): Promise<PaymentHistoryResponse> {
+  async getPaymentHistory(userId: string): Promise<PaymentHistoryResponse> {
     this.logger.debug(`Fetching payment history for user: ${userId}`);
 
     const user = await this.userRepository.findOne({ where: { id: userId } });
@@ -294,15 +342,25 @@ async getPaymentHistory(userId: string): Promise<PaymentHistoryResponse> {
     // Get active booking
     const activeBooking = await this.profileDataProvider.getActiveBooking(userId);
 
-    // Return only stay summary with empty arrays
+    // Get latest stay summary
+    const staySummary = await this.staySummaryRepository.findOne({
+      where: { userId },
+      order: { updatedAt: 'DESC' }
+    });
+
+    // Return stay summary from the new table if available, otherwise from booking
+    const staySummaryData = staySummary
+      ? this.mapStaySummaryEntityToType(staySummary)
+      : this.getStaySummary(activeBooking);
+
     return {
-      stay_summary: this.getStaySummary(activeBooking),
+      stay_summary: staySummaryData,
       monthly_payment_status: [], // Empty array for now
       services_used: [] // Empty array for now
     };
   }
 
-  private getStaySummary(booking?: Booking): StaySummary {
+  private getStaySummary(booking?: Booking): StaySummaryType {
     if (!booking) {
       return {
         stay_plan: '',
@@ -325,6 +383,17 @@ async getPaymentHistory(userId: string): Promise<PaymentHistoryResponse> {
     };
   }
 
+  private mapStaySummaryEntityToType(staySummary: StaySummary): StaySummaryType {
+    return {
+      stay_plan: staySummary.stayPlan || '',
+      start_date: staySummary.startDate?.toISOString().split('T')[0] || '',
+      end_date: staySummary.endDate?.toISOString().split('T')[0] || '',
+      total_rent: staySummary.totalRent ? `${staySummary.totalRent.toLocaleString('en-US')} SAR` : '0 SAR',
+      monthly_rent: staySummary.monthlyRent ? `${staySummary.monthlyRent.toLocaleString('en-US')} SAR` : '0 SAR',
+      status: this.formatStatusForResponse(staySummary.status),
+    };
+  }
+
   private mapBookingStatus(status: string): string {
     const mapping = {
       'pending': 'Pending',
@@ -335,4 +404,15 @@ async getPaymentHistory(userId: string): Promise<PaymentHistoryResponse> {
     return mapping[status] || 'Inactive';
   }
 
+  private formatStatusForResponse(status: string): string {
+    const mapping = {
+      'active': 'Active',
+      'inactive': 'Inactive',
+      'pending': 'Pending',
+      'confirmed': 'Active',
+      'completed': 'Completed',
+      'cancelled': 'Cancelled'
+    };
+    return mapping[status?.toLowerCase()] || 'Inactive';
+  }
 }

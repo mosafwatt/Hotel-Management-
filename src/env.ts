@@ -32,7 +32,6 @@ db: {
     refreshSecret: process.env.JWT_REFRESH_SECRET || 'refresh-secret',
     refreshExpiration: process.env.JWT_REFRESH_EXPIRATION || '7d',
   },
-
   redis: {
     host: process.env.REDIS_HOST,
     port: process.env.REDIS_PORT,

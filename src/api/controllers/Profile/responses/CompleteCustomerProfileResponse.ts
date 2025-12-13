@@ -107,12 +107,10 @@ class StayInformation {
   number_of_nights: number;
 
   @ApiProperty({
-    example: { adults: 2, children: 0 }
+    example: 3,
+    description: 'Total number of guests (adults + children)'
   })
-  number_of_guests: {
-    adults: number;
-    children: number;
-  };
+  number_of_guests: number;
 }
 
 class AdditionalNotes {
@@ -160,9 +158,10 @@ class PaymentInformation {
   card_last_4_digits: string;
 
   @ApiProperty({
-    example: true
+    example: 'yes',
+    enum: ['yes', 'no']
   })
-  deposit_required: boolean;
+  deposit_required: string;
 }
 
 class StaySummary {

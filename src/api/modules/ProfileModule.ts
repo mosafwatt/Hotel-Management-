@@ -13,6 +13,7 @@ import { ProfileFormatter } from '../controllers/Profile/utils/ProfileFormatter'
 import { ProfileValidationService } from '../controllers/Profile/validators/ProfileValidationService';
 import { ProfileDataProvider } from '../controllers/Profile/providers/ProfileDataProvider';
 import { ProfileMapper } from '../controllers/Profile/mappers/ProfileMapper';
+import { StaySummary } from '../models/StaySummary.entity';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { ProfileMapper } from '../controllers/Profile/mappers/ProfileMapper';
       Payment,
       ServiceUsage,
       Rooms,
+      StaySummary,
     ]),
   ],
   controllers: [ProfileController],

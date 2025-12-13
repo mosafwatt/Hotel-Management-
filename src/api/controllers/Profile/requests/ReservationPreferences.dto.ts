@@ -54,38 +54,38 @@ export class UpdateReservationPreferencesDto {
   @IsBoolean()
   smoking_preference?: boolean;
 
-  @ApiProperty({
-    required: false,
-    enum: ['credit_card', 'debit_card', 'cash', 'online_payment', 'bank_transfer', 'pos_terminal', 'loyalty_points', 'corporate_billing'],
-    example: 'credit_card'
-  })
-  @IsOptional()
-  @IsString()
-  payment_method_preference?: string;
+  // @ApiProperty({
+  //   required: false,
+  //   enum: ['credit_card', 'debit_card', 'cash', 'online_payment', 'bank_transfer', 'pos_terminal', 'loyalty_points', 'corporate_billing'],
+  //   example: 'credit_card'
+  // })
+  // @IsOptional()
+  // @IsString()
+  // payment_method_preference?: string;
 
-  @ApiProperty({
-    required: false,
-    type: 'object',
-    example: {
-      early_check_in: true,
-      late_check_out: false,
-      baby_crib: true,
-      extra_bed: false,
-      connecting_rooms: false,
-      high_floor: true,
-      low_floor: false,
-      extra_pillows: true
-    }
-  })
-  @IsOptional()
-  special_requests?: {
-    early_check_in: boolean;
-    late_check_out: boolean;
-    baby_crib: boolean;
-    extra_bed: boolean;
-    connecting_rooms: boolean;
-    high_floor: boolean;
-    low_floor: boolean;
-    extra_pillows: boolean;
-  };
+  // @ApiProperty({
+  //   required: false,
+  //   type: 'object',
+  //   example: {
+  //     early_check_in: true,
+  //     late_check_out: false,
+  //     baby_crib: true,
+  //     extra_bed: false,
+  //     connecting_rooms: false,
+  //     high_floor: true,
+  //     low_floor: false,
+  //     extra_pillows: true
+  //   }
+  // })
+  // @IsOptional()
+  // special_requests?: {
+  //   early_check_in: boolean;
+  //   late_check_out: boolean;
+  //   baby_crib: boolean;
+  //   extra_bed: boolean;
+  //   connecting_rooms: boolean;
+  //   high_floor: boolean;
+  //   low_floor: boolean;
+  //   extra_pillows: boolean;
+  // };
 }

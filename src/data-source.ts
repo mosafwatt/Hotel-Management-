@@ -14,6 +14,7 @@ import { env } from './env';
 import * as dotenv from 'dotenv';
 import { Cart } from './api/models/Cart.entity';
 import { RoomAvailabilityNotification } from './api/models/RoomAvailabilityNotification.entity';
+import { StaySummary } from './api/models/StaySummary.entity';
 
 dotenv.config();
 
@@ -41,7 +42,8 @@ export const AppDataSource = new DataSource({
     Booking,
     Cart,
     FacilityOption,
-    RoomAvailabilityNotification
+    RoomAvailabilityNotification,
+    StaySummary
   ],
   migrations: ['dist/database/migrations/**/*.js'],
   subscribers: [],
