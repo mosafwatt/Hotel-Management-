@@ -36,23 +36,94 @@ export class AuthService {
     setInterval(() => this.cleanupExpiredVerifiedOtps(), 60000);
   }
 
-  async register(registerDto: RegisterDto): Promise<{ message: string }> {
+  // Add translation helper method
+  private translateErrorMessage(message: string, lang: string = 'en'): string {
+    if (lang === 'ar') {
+      const translations: { [key: string]: string } = {
+        // Registration errors
+        'Email already exists': 'البريد الإلكتروني مستخدم بالفعل',
+        'Mobile number already exists': 'رقم الهاتف مستخدم بالفعل',
+        'Passport number already exists': 'رقم الجواز مستخدم بالفعل',
+        'Registration already in progress. Please wait ${remainingTTL} seconds or complete verification.': 'توجد عملية تسجيل قيد التنفيذ. يرجى الانتظار ${remainingTTL} ثانية أو إكمال التحقق.',
+        'Registration failed. Please try again.': 'فشل التسجيل. يرجى المحاولة مرة أخرى.',
+        'Unable to send OTP. Please try again later or contact support.': 'تعذر إرسال رمز التحقق. يرجى المحاولة لاحقًا أو الاتصال بالدعم.',
+        'Registration initiated. Please verify your account with the OTP sent to your WhatsApp.': 'تم بدء التسجيل. يرجى التحقق من حسابك باستخدام رمز التحقق المرسل إلى واتساب.',
+
+        // Verification errors
+        'No pending registration found or registration expired': 'لم يتم العثور على تسجيل قيد الانتظار أو انتهت صلاحية التسجيل',
+        'Invalid OTP code': 'رمز التحقق غير صحيح',
+        'OTP has expired': 'انتهت صلاحية رمز التحقق',
+        'User already exists. Please login instead.': 'المستخدم موجود بالفعل. يرجى تسجيل الدخول بدلاً من ذلك.',
+        'Failed to complete registration': 'فشل إكمال التسجيل',
+        'Account verified successfully': 'تم التحقق من الحساب بنجاح',
+
+        // Login errors
+        'Invalid mobile number or password': 'رقم الهاتف أو كلمة المرور غير صحيحة',
+        'Please verify your account first': 'يرجى التحقق من حسابك أولاً',
+        'Login successful': 'تم تسجيل الدخول بنجاح',
+
+        // Resend OTP errors
+        'No pending registration found': 'لم يتم العثور على تسجيل قيد الانتظار',
+        'User not found': 'المستخدم غير موجود',
+        'Invalid OTP type': 'نوع رمز التحقق غير صحيح',
+        'OTP resent successfully to your WhatsApp for account verification.': 'تم إعادة إرسال رمز التحقق إلى واتساب للتحقق من الحساب.',
+        'OTP sent successfully to your WhatsApp for password reset.': 'تم إرسال رمز التحقق إلى واتساب لإعادة تعيين كلمة المرور.',
+
+        // Token errors
+        'Invalid refresh token': 'رمز التحديث غير صحيح',
+        'Refresh token expired': 'انتهت صلاحية رمز التحديث',
+        'Token refreshed successfully': 'تم تحديث الرمز بنجاح',
+
+        // Logout messages
+        'All sessions logged out': 'تم تسجيل الخروج من جميع الأجهزة',
+        'Logout successful': 'تم تسجيل الخروج بنجاح',
+
+        // Forgot password errors
+        'User not found with this mobile number': 'لم يتم العثور على مستخدم بهذا الرقم',
+        'Please verify account first': 'يرجى التحقق من الحساب أولاً',
+        'OTP sent successfully to your WhatsApp for password reset': 'تم إرسال رمز التحقق إلى واتساب لإعادة تعيين كلمة المرور',
+
+        // Verify OTP errors
+        'Invalid OTP': 'رمز التحقق غير صحيح',
+        'Account not verified': 'الحساب غير مؤكد',
+        'OTP verified successfully': 'تم التحقق من رمز التحقق بنجاح',
+
+        // Reset password errors
+        'Invalid or expired verification token': 'رمز التحقق غير صحيح أو منتهي الصلاحية',
+        'Verification token has expired': 'انتهت صلاحية رمز التحقق',
+        'Password reset successfully': 'تم إعادة تعيين كلمة المرور بنجاح',
+      };
+
+      // Handle template strings
+      if (message.includes('Registration already in progress')) {
+        const match = message.match(/Registration already in progress\. Please wait (\d+) seconds or complete verification\./);
+        if (match) {
+          return `توجد عملية تسجيل قيد التنفيذ. يرجى الانتظار ${match[1]} ثانية أو إكمال التحقق.`;
+        }
+      }
+
+      return translations[message] || message;
+    }
+    return message;
+  }
+
+  async register(registerDto: RegisterDto, lang: string = 'en'): Promise<{ message: string }> {
     const { email, password, fullName, mobileNumber, passportNumber } = registerDto;
 
     // Check if user already exists in database (verified users)
-      const existingUser = await this.userRepository.findOne({
+    const existingUser = await this.userRepository.findOne({
       where: [{ email }, { mobileNumber }],
     });
 
     if (existingUser) {
       if (existingUser.email === email) {
-        throw new ConflictException('Email already exists');
+        throw new ConflictException(this.translateErrorMessage('Email already exists', lang));
       }
       if (existingUser.mobileNumber === mobileNumber) {
-        throw new ConflictException('Mobile number already exists');
+        throw new ConflictException(this.translateErrorMessage('Mobile number already exists', lang));
       }
       if (passportNumber && existingUser.passportId === passportNumber) {
-        throw new ConflictException('Passport number already exists');
+        throw new ConflictException(this.translateErrorMessage('Passport number already exists', lang));
       }
     }
 
@@ -62,7 +133,7 @@ export class AuthService {
       });
 
       if (existingPassportUser) {
-        throw new ConflictException('Passport number already exists');
+        throw new ConflictException(this.translateErrorMessage('Passport number already exists', lang));
       }
     }
 
@@ -71,7 +142,10 @@ export class AuthService {
     if (tempUserExists) {
       const remainingTTL = await this.redisProvider.getRemainingTTL(mobileNumber);
       throw new ConflictException(
-        `Registration already in progress. Please wait ${remainingTTL} seconds or complete verification.`
+        this.translateErrorMessage(
+          `Registration already in progress. Please wait ${remainingTTL} seconds or complete verification.`,
+          lang
+        )
       );
     }
 
@@ -85,6 +159,7 @@ export class AuthService {
     console.log(`OTP for ${mobileNumber}: ${otpCode}`);
     console.log(`Expires at: ${otpExpiry.toISOString()}`);
     console.log('===================');
+
     // Store in Redis
     try {
       await this.redisProvider.storeTempUser(mobileNumber, {
@@ -97,14 +172,13 @@ export class AuthService {
       }, +env.redis.ttl);
     } catch (error) {
       this.logger.error('Failed to store temp user in Redis', { error: error.message });
-      throw new InternalServerErrorException('Registration failed. Please try again.');
+      throw new InternalServerErrorException(this.translateErrorMessage('Registration failed. Please try again.', lang));
     }
 
     // Send OTP via WhatsApp
     try {
       await this.whatsAppProvider.sendOTP(mobileNumber, otpCode);
       this.logger.info(`OTP sent successfully to: ${mobileNumber}`);
-
     } catch (error) {
       // Clean up Redis if OTP sending fails
       await this.redisProvider.removeTempUser(mobileNumber);
@@ -113,16 +187,16 @@ export class AuthService {
         error: error.message
       });
       throw new ServiceUnavailableException(
-        'Unable to send OTP. Please try again later or contact support.'
+        this.translateErrorMessage('Unable to send OTP. Please try again later or contact support.', lang)
       );
     }
 
     return {
-      message: 'Registration initiated. Please verify your account with the OTP sent to your WhatsApp.'
+      message: this.translateErrorMessage('Registration initiated. Please verify your account with the OTP sent to your WhatsApp.', lang)
     };
   }
 
-  async verifyAccount(verifyDto: VerifyAccountDto): Promise<{
+  async verifyAccount(verifyDto: VerifyAccountDto, lang: string = 'en'): Promise<{
     accessToken: string;
     refreshToken: string;
     user: {
@@ -138,17 +212,17 @@ export class AuthService {
     // Get temp user from Redis
     const tempUser = await this.redisProvider.getTempUser(mobileNumber);
     if (!tempUser) {
-      throw new BadRequestException('No pending registration found or registration expired');
+      throw new BadRequestException(this.translateErrorMessage('No pending registration found or registration expired', lang));
     }
 
     // Verify OTP
     if (tempUser.otpCode !== otp) {
-      throw new BadRequestException('Invalid OTP code');
+      throw new BadRequestException(this.translateErrorMessage('Invalid OTP code', lang));
     }
 
     if (new Date() > tempUser.otpExpiry) {
       await this.redisProvider.removeTempUser(mobileNumber);
-      throw new BadRequestException('OTP has expired');
+      throw new BadRequestException(this.translateErrorMessage('OTP has expired', lang));
     }
 
     // Create user in database
@@ -171,10 +245,10 @@ export class AuthService {
       this.logger.error('Failed to create user in database', { error: error.message });
 
       if (error.code === '23505') { // PostgreSQL unique violation
-        throw new ConflictException('User already exists. Please login instead.');
+        throw new ConflictException(this.translateErrorMessage('User already exists. Please login instead.', lang));
       }
 
-      throw new InternalServerErrorException('Failed to complete registration');
+      throw new InternalServerErrorException(this.translateErrorMessage('Failed to complete registration', lang));
     }
 
     // Remove temp user from Redis
@@ -196,7 +270,7 @@ export class AuthService {
     };
   }
 
-  async login(loginDto: LoginDto): Promise<{
+  async login(loginDto: LoginDto, lang: string = 'en'): Promise<{
     accessToken: string;
     refreshToken: string;
     user: {
@@ -211,16 +285,16 @@ export class AuthService {
 
     const user = await this.userRepository.findOne({ where: { mobileNumber } });
     if (!user) {
-      throw new UnauthorizedException('Invalid mobile number or password');
+      throw new UnauthorizedException(this.translateErrorMessage('Invalid mobile number or password', lang));
     }
 
     if (!user.isVerified) {
-      throw new UnauthorizedException('Please verify your account first');
+      throw new UnauthorizedException(this.translateErrorMessage('Please verify your account first', lang));
     }
 
     const isPasswordValid = await BcryptUtils.compare(password, user.password);
     if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid mobile number or password');
+      throw new UnauthorizedException(this.translateErrorMessage('Invalid mobile number or password', lang));
     }
 
     const tokens = await this.generateTokens(user.id, user.mobileNumber);
@@ -240,13 +314,14 @@ export class AuthService {
 
   async resendOtp(
     mobileNumber: string,
-    type: string = 'verification'
+    type: string = 'verification',
+    lang: string = 'en'
   ): Promise<{ message: string }> {
     if (type === 'verification') {
       // For verification resend, check Redis for temp user
       const tempUser = await this.redisProvider.getTempUser(mobileNumber);
       if (!tempUser) {
-        throw new NotFoundException('No pending registration found');
+        throw new NotFoundException(this.translateErrorMessage('No pending registration found', lang));
       }
 
       // Generate new OTP
@@ -269,21 +344,21 @@ export class AuthService {
           error: error.message
         });
         throw new ServiceUnavailableException(
-          'Unable to send OTP. Please try again later or contact support.'
+          this.translateErrorMessage('Unable to send OTP. Please try again later or contact support.', lang)
         );
       }
 
-      return { message: 'OTP resent successfully to your WhatsApp for account verification.' };
+      return { message: this.translateErrorMessage('OTP resent successfully to your WhatsApp for account verification.', lang) };
 
     } else if (type === 'password_reset') {
       // For password reset, check database for verified user
       const user = await this.userRepository.findOne({ where: { mobileNumber } });
       if (!user) {
-        throw new NotFoundException('User not found');
+        throw new NotFoundException(this.translateErrorMessage('User not found', lang));
       }
 
       if (!user.isVerified) {
-        throw new BadRequestException('Please verify your account first');
+        throw new BadRequestException(this.translateErrorMessage('Please verify your account first', lang));
       }
 
       const otpCode = generateOTP(6);
@@ -302,17 +377,17 @@ export class AuthService {
           error: error.message
         });
         throw new ServiceUnavailableException(
-          'Unable to send OTP. Please try again later or contact support.'
+          this.translateErrorMessage('Unable to send OTP. Please try again later or contact support.', lang)
         );
       }
 
-      return { message: 'OTP sent successfully to your WhatsApp for password reset.' };
+      return { message: this.translateErrorMessage('OTP sent successfully to your WhatsApp for password reset.', lang) };
     }
 
-    throw new BadRequestException('Invalid OTP type');
+    throw new BadRequestException(this.translateErrorMessage('Invalid OTP type', lang));
   }
 
-  async refreshAccessToken(refreshToken: string): Promise<{
+  async refreshAccessToken(refreshToken: string, lang: string = 'en'): Promise<{
     accessToken: string;
     refreshToken: string;
     user?: {
@@ -331,13 +406,13 @@ export class AuthService {
       });
 
       if (!storedToken) {
-        throw new UnauthorizedException('Invalid refresh token');
+        throw new UnauthorizedException(this.translateErrorMessage('Invalid refresh token', lang));
       }
 
       if (new Date() > storedToken.expiresAt) {
         storedToken.isRevoked = true;
         await this.refreshTokenRepository.save(storedToken);
-        throw new UnauthorizedException('Refresh token expired');
+        throw new UnauthorizedException(this.translateErrorMessage('Refresh token expired', lang));
       }
 
       // Get user data
@@ -366,30 +441,30 @@ export class AuthService {
       };
     } catch (error) {
       this.logger.warn('Refresh token failed', { error: error.message });
-      throw new UnauthorizedException('Invalid refresh token');
+      throw new UnauthorizedException(this.translateErrorMessage('Invalid refresh token', lang));
     }
   }
 
-  async logout(userId: string, allDevices = false): Promise<{ message: string }> {
+  async logout(userId: string, allDevices: boolean = false, lang: string = 'en'): Promise<{ message: string }> {
     if (allDevices) {
       await this.refreshTokenRepository.update({ userId }, { isRevoked: true });
       this.logger.info(`User logged out from all devices: ${userId}`);
-      return { message: 'All sessions logged out' };
+      return { message: this.translateErrorMessage('All sessions logged out', lang) };
     }
 
     await this.refreshTokenRepository.update({ userId }, { isRevoked: true });
     this.logger.info(`User logged out: ${userId}`);
-    return { message: 'Logout successful' };
+    return { message: this.translateErrorMessage('Logout successful', lang) };
   }
 
-  async forgotPassword(mobileNumber: string): Promise<{ message: string }> {
+  async forgotPassword(mobileNumber: string, lang: string = 'en'): Promise<{ message: string }> {
     const user = await this.userRepository.findOne({ where: { mobileNumber } });
     if (!user) {
-      throw new NotFoundException('User not found with this mobile number');
+      throw new NotFoundException(this.translateErrorMessage('User not found with this mobile number', lang));
     }
 
     if (!user.isVerified) {
-      throw new BadRequestException('Please verify account first');
+      throw new BadRequestException(this.translateErrorMessage('Please verify account first', lang));
     }
 
     const otpCode = generateOTP(6);
@@ -408,31 +483,31 @@ export class AuthService {
         error: error.message
       });
       throw new ServiceUnavailableException(
-        'Unable to send OTP. Please try again later or contact support.'
+        this.translateErrorMessage('Unable to send OTP. Please try again later or contact support.', lang)
       );
     }
 
-    return { message: 'OTP sent successfully to your WhatsApp for password reset' };
+    return { message: this.translateErrorMessage('OTP sent successfully to your WhatsApp for password reset', lang) };
   }
 
-  async verifyForgotPasswordOtp(verifyOtpDto: VerifyOtpDto): Promise<{ message: string; verificationToken: string }> {
+  async verifyForgotPasswordOtp(verifyOtpDto: VerifyOtpDto, lang: string = 'en'): Promise<{ message: string; verificationToken: string }> {
     const { mobileNumber, otp } = verifyOtpDto;
 
     const user = await this.userRepository.findOne({ where: { mobileNumber } });
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw new NotFoundException(this.translateErrorMessage('User not found', lang));
     }
 
     if (!user.isVerified) {
-      throw new BadRequestException('Account not verified');
+      throw new BadRequestException(this.translateErrorMessage('Account not verified', lang));
     }
 
     if (user.otpCode !== otp) {
-      throw new BadRequestException('Invalid OTP code');
+      throw new BadRequestException(this.translateErrorMessage('Invalid OTP code', lang));
     }
 
     if (!user.otpExpiry || new Date() > user.otpExpiry) {
-      throw new BadRequestException('OTP has expired');
+      throw new BadRequestException(this.translateErrorMessage('OTP has expired', lang));
     }
 
     const verificationToken = CryptoUtils.generateRandomToken(32);
@@ -449,33 +524,33 @@ export class AuthService {
 
     this.logger.info(`Password reset OTP verified for: ${mobileNumber}`);
     return {
-      message: 'OTP verified successfully',
+      message: this.translateErrorMessage('OTP verified successfully', lang),
       verificationToken
     };
   }
 
-  async resetPassword(resetPasswordDto: ResetPasswordDto): Promise<{ message: string }> {
+  async resetPassword(resetPasswordDto: ResetPasswordDto, lang: string = 'en'): Promise<{ message: string }> {
     const { verificationToken, newPassword } = resetPasswordDto;
 
     const verifiedOtp = this.verifiedOtps.get(verificationToken);
     if (!verifiedOtp) {
-      throw new BadRequestException('Invalid or expired verification token');
+      throw new BadRequestException(this.translateErrorMessage('Invalid or expired verification token', lang));
     }
 
     if (new Date() > verifiedOtp.expiresAt) {
       this.verifiedOtps.delete(verificationToken);
-      throw new BadRequestException('Verification token has expired');
+      throw new BadRequestException(this.translateErrorMessage('Verification token has expired', lang));
     }
 
     const { mobileNumber } = verifiedOtp;
 
     const user = await this.userRepository.findOne({ where: { mobileNumber } });
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw new NotFoundException(this.translateErrorMessage('User not found', lang));
     }
 
     if (!user.isVerified) {
-      throw new BadRequestException('Account not verified');
+      throw new BadRequestException(this.translateErrorMessage('Account not verified', lang));
     }
 
     const hashedPassword = await BcryptUtils.hash(newPassword);
@@ -490,7 +565,7 @@ export class AuthService {
     );
 
     this.logger.info(`Password reset successfully for: ${mobileNumber}`);
-    return { message: 'Password reset successfully' };
+    return { message: this.translateErrorMessage('Password reset successfully', lang) };
   }
 
   private cleanupExpiredVerifiedOtps(): void {
