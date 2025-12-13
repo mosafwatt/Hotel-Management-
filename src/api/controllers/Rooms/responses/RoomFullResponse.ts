@@ -6,7 +6,10 @@ export class RoomDetails {
   id: string;
 
   @ApiProperty({ example: 'Deluxe Room' })
-  name: string;
+  nameEn: string;
+
+  @ApiProperty({ example: 'الغرفة الفاخرة' })
+  nameAr: string;
 
   @ApiProperty({ example: 'el_souq' })
   buildingType: string;
@@ -29,11 +32,23 @@ export class RoomDetails {
   @ApiProperty({ example: 'medium' })
   season: string;
 
-  @ApiProperty({ example: '500 ر.س' })
-  price: string;
+  @ApiProperty({ example: 500 })
+  priceSAR: number;
+
+  @ApiProperty({ example: 133.33 })
+  priceUSD: number;
+
+  @ApiProperty({ example: 'SAR' })
+  currencySAREn: string;
 
   @ApiProperty({ example: 'ر.س' })
-  currency: string;
+  currencySARAr: string;
+
+  @ApiProperty({ example: 'USD' })
+  currencyUSDEn: string;
+
+  @ApiProperty({ example: 'دولار' })
+  currencyUSDAr: string;
 
   @ApiProperty({ example: 'https://example.com/image.jpg' })
   mainImage: string;
@@ -49,7 +64,8 @@ export class RoomDetails {
 
   constructor(
     id: string,
-    name: string,
+    nameEn: string,
+    nameAr: string,
     buildingType: string,
     roomType: string,
     bedType: string,
@@ -57,15 +73,20 @@ export class RoomDetails {
     roomCount: number,
     isAvailable: boolean,
     season: string,
-    price: string,
-    currency: string,
+    priceSAR: number,
+    priceUSD: number,
+    currencySAREn: string,
+    currencySARAr: string,
+    currencyUSDEn: string,
+    currencyUSDAr: string,
     mainImage: string,
     showScreen: boolean,
     showDosh: boolean,
     showWifi: boolean
   ) {
     this.id = id;
-    this.name = name;
+    this.nameEn = nameEn;
+    this.nameAr = nameAr;
     this.buildingType = buildingType;
     this.roomType = roomType;
     this.bedType = bedType;
@@ -73,8 +94,12 @@ export class RoomDetails {
     this.roomCount = roomCount;
     this.isAvailable = isAvailable;
     this.season = season;
-    this.price = price;
-    this.currency = currency;
+    this.priceSAR = priceSAR;
+    this.priceUSD = priceUSD;
+    this.currencySAREn = currencySAREn;
+    this.currencySARAr = currencySARAr;
+    this.currencyUSDEn = currencyUSDEn;
+    this.currencyUSDAr = currencyUSDAr;
     this.mainImage = mainImage;
     this.showScreen = showScreen;
     this.showDosh = showDosh;

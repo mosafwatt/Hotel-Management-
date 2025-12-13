@@ -117,27 +117,50 @@ export class PackagesController {
     const calendar = await this.packageService.getPackageCalendarForNext12Months(id, lang, currency);
     const packageResponse = this.mapPackageToResponse(pkg, lang, currency);
 
-  return new PackageWithCalendarResponse(packageResponse, calendar);
+    return new PackageWithCalendarResponse(packageResponse, calendar);
   }
- // ============ Helper Methods ============
-  private mapPackageToResponse(pkg: Package, lang: string, currency: string): PackageResponse {
-    const price = LocalizationHelper.getLocalizedPrice(pkg, currency);
-    const currencyStr = LocalizationHelper.getLocalizedCurrency(pkg, lang, currency);
-    const description = LocalizationHelper.getLocalizedField(pkg, 'description', lang);
-    const offerKind = LocalizationHelper.getLocalizedField(pkg, 'offerKind', lang);
-    const packages = LocalizationHelper.getLocalizedField(pkg, 'packages', lang);
+
+  private mapPackageToResponse(pkg: any, lang: string, currency: string): PackageResponse {
+    // Get localized fields
+    const descriptionEn = pkg.descriptionEn || pkg.description || '';
+    const descriptionAr = pkg.descriptionAr || pkg.description || '';
+
+    const offerKindEn = pkg.offerKindEn || pkg.offerKind || '';
+    const offerKindAr = pkg.offerKindAr || pkg.offerKind || '';
+
+    const packagesEn = pkg.packagesEn || pkg.packages || '';
+    const packagesAr = pkg.packagesAr || pkg.packages || '';
+
+    // Get price in SAR (assuming pkg has price field in SAR)
+    const priceSAR = pkg.price || pkg.priceSAR || 0;
+
+    // Calculate USD price (example: 1 USD = 3.75 SAR)
+    const exchangeRate = 3.75;
+    const priceUSD = priceSAR / exchangeRate;
+
+    // Format prices to 2 decimal places
+    const formattedPriceSAR = parseFloat(priceSAR.toFixed(2));
+    const formattedPriceUSD = parseFloat(priceUSD.toFixed(2));
 
     return new PackageResponse(
       pkg.id,
-      description,
-      price,
-      currencyStr,
-      pkg.image,
-      pkg.badge,
-      offerKind,
-      packages,
-      pkg.bedType
+      descriptionEn,
+      descriptionAr,
+      formattedPriceSAR,
+      formattedPriceUSD,
+      'SAR',
+      'ر.س',
+      'USD',
+      'دولار',
+      pkg.image || '',
+      pkg.badge || '',
+      offerKindEn,
+      offerKindAr,
+      packagesEn,
+      packagesAr,
+      pkg.bedType || ''
     );
   }
-
 }
+
+

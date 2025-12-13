@@ -111,7 +111,7 @@ export class AvailabilityService {
     return { isAvailable: false, conflicts };
   }
 
-  async getRoomWithCalendar(roomId: string, lang: string = 'en'): Promise<RoomWithCalendarResponse> {
+  async getRoomWithCalendar(roomId: string): Promise<RoomWithCalendarResponse> {
   const room = await this.roomRepository.findOne({
     where: { id: roomId, isActive: true },
     relations: ['building'] // Add building relation if needed
@@ -122,43 +122,65 @@ export class AvailabilityService {
   }
 
   // Get calendar months
-  const calendar = await this.getRoomCalendarForNext12Months(roomId, lang);
+  const calendar = await this.getRoomCalendarForNext12Months(roomId);
 
   // Format room details
-  const roomDetails = this.formatRoomDetails(room, lang);
+  const roomDetails = this.formatRoomDetails(room);
 
   return new RoomWithCalendarResponse(roomDetails, calendar);
 }
 
-private formatRoomDetails(room: Rooms, lang: string = 'en'): RoomDetails {
-  // Determine price and currency based on locale
-  const price = lang === 'ar' ? room.priceSar : room.priceUsd;
-  const currency = lang === 'ar' ?
-    (lang === 'ar' ? room.currencySarAr : room.currencySarEn) :
-    (lang === 'ar' ? room.currencyUSDAr : room.currencyUSDEn);
+private formatRoomDetails(room: Rooms): RoomDetails {
+  // Get price from the appropriate field - ensure it's a number
+  const priceSAR = this.parsePrice(room.priceSar);
 
-  // Format price string
-  const priceString = lang === 'ar' ?
-    `${price} ${currency}` :
-    `${currency} ${price}`;
+  // Calculate USD price (example: 1 USD = 3.75 SAR)
+  const exchangeRate = 3.75;
+  const priceUSD = priceSAR / exchangeRate;
+
+  // Format prices to 2 decimal places
+  const formattedPriceSAR = parseFloat(priceSAR.toFixed(2));
+  const formattedPriceUSD = parseFloat(priceUSD.toFixed(2));
 
   return new RoomDetails(
     room.id,
-    lang === 'ar' ? room.nameAr : room.nameEn,
-    room.buildingType,
-    room.roomType,
-    room.bedType,
-    room.maxGuests,
-    room.roomCount,
-    room.isAvailable,
-    room.season,
-    priceString,
-    currency,
-    room.mainImage,
-    room.showScreen,
-    room.showDosh,
-    room.showWifi
+    room.nameEn,
+    room.nameAr,
+    room.building?.type || 'el_souq',
+    room.roomType || 'deluxe',
+    room.bedType || 'queen_bed',
+    room.maxGuests || 2,
+    room.roomCount || 1,
+    room.isAvailable || true,
+    room.season || 'medium',
+    formattedPriceSAR,
+    formattedPriceUSD,
+    'SAR',
+    'ر.س',
+    'USD',
+    'دولار',
+    room.mainImage || 'https://example.com/image.jpg',
+    room.showScreen || true,
+    room.showDosh || false,
+    room.showWifi || true
   );
+}
+
+// Helper method to parse price from string or number
+private parsePrice(price: any): number {
+  if (typeof price === 'number') {
+    return price;
+  }
+
+  if (typeof price === 'string') {
+    // Remove any non-numeric characters except decimal point
+    const numericString = price.replace(/[^0-9.]/g, '');
+    const parsed = parseFloat(numericString);
+    return isNaN(parsed) ? 0 : parsed;
+  }
+
+  // If price is null, undefined, or other types
+  return 0;
 }
 
   // ============ Available Rooms for Period ============

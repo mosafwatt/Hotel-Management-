@@ -223,9 +223,8 @@ export class RoomsController {
   @ApiResponse({ status: 200, type: RoomWithCalendarResponse })
   async findOne(
     @Param('id') id: string,
-    @Headers('Accept-Language') lang: string = 'en'
   ): Promise<RoomWithCalendarResponse> {
-    const result = await this.availabilityService.getRoomWithCalendar(id, lang);
+    const result = await this.availabilityService.getRoomWithCalendar(id);
     return result;
   }
 

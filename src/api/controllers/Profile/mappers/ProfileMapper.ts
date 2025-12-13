@@ -77,7 +77,8 @@ export class ProfileMapper {
       this.mapStaySummaryEntityToType(staySummary) :
       this.calculateStaySummary(activeBooking);
 
-    const formattedServicesUsed = this.formatServicesUsed(servicesUsed);
+    // Get static payment history data
+    const paymentHistoryData = this.generateStaticPaymentHistory();
 
     return {
       personal_details: {
@@ -123,11 +124,73 @@ export class ProfileMapper {
         card_last_4_digits: data.payments[0]?.cardLastFour || '',
         deposit_required: data.payments[0]?.depositRequired ? 'yes' : 'no'
       },
-      payment_history: {
-        stay_summary: staySummaryData,
-        monthly_payment_status: monthlyPaymentStatus,
-        services_used: formattedServicesUsed
+      payment_history: paymentHistoryData,
+    };
+  }
+
+  private generateStaticPaymentHistory() {
+    // Static data matching the image exactly
+    const monthlyPaymentStatus = [
+      {
+        month: 'January',
+        rent_amount: '12,000 SAR',
+        date: '1 Jan',
+        payment_date: '2025-01-05', // Using YYYY-MM-DD format for consistency
+        status: 'Paid' as const
       },
+      {
+        month: 'February',
+        rent_amount: '12,000 SAR',
+        date: '1 Feb',
+        payment_date: '', // Empty since unpaid
+        status: 'Unpaid' as const
+      },
+      {
+        month: 'March',
+        rent_amount: '12,000 SAR',
+        date: '1 Mar',
+        payment_date: '', // Empty since unpaid
+        status: 'Unpaid' as const
+      }
+    ];
+
+    const servicesUsed = [
+      {
+        service: 'Room Cleaning',
+        rent_amount: '12,000 SAR',
+        date: '2025-08-15',
+        payment_date: '2025-08-16',
+        status: 'Paid' as const
+      },
+      {
+        service: 'Laundry',
+        rent_amount: '12,000 SAR',
+        date: '2025-10-28',
+        payment_date: '2025-10-28',
+        status: 'Paid' as const
+      },
+      {
+        service: 'Food Delivery',
+        rent_amount: '12,000 SAR',
+        date: '2025-11-18',
+        payment_date: '', // Empty since unpaid
+        status: 'Unpaid' as const
+      }
+    ];
+
+    const staySummary = {
+      stay_plan: '3 Months',
+      start_date: '2025-01-01',
+      end_date: '2025-03-31',
+      total_rent: '36,000 SAR', // 12,000 * 3 months
+      monthly_rent: '12,000 SAR',
+      status: 'Active' as const
+    };
+
+    return {
+      stay_summary: staySummary,
+      monthly_payment_status: monthlyPaymentStatus,
+      services_used: servicesUsed
     };
   }
 
@@ -377,10 +440,6 @@ export class ProfileMapper {
       };
     }
     return this.formatter.formatStaySummary(booking);
-  }
-
-  private formatServicesUsed(services: ServiceUsage[]) {
-    return this.formatter.formatServicesUsed(services);
   }
 
   private formatStatusForResponse(status: string): string {

@@ -107,40 +107,41 @@ export class ProfileService {
     }
   }
 
-  async getCompleteCustomerProfile(userId: string): Promise<CompleteCustomerProfileResponse> {
-    this.logger.debug(`Fetching complete profile for user: ${userId}`);
+async getCompleteCustomerProfile(userId: string): Promise<CompleteCustomerProfileResponse> {
+  this.logger.debug(`Fetching complete profile for user: ${userId}`);
 
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: ['bookingPreferences', 'staySummaries'],
-    });
+  const user = await this.userRepository.findOne({
+    where: { id: userId },
+    relations: ['bookingPreferences', 'staySummaries'],
+  });
 
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    this.profileValidator.ensureUserIsVerified(user);
-
-    const [activeBooking, payments, servicesUsed] = await Promise.all([
-      this.profileDataProvider.getActiveBooking(userId),
-      this.profileDataProvider.getUserPayments(userId),
-      this.profileDataProvider.getUserServices(userId),
-    ]);
-
-    // Get the latest stay summary
-    const latestStaySummary = user.staySummaries && user.staySummaries.length > 0
-      ? user.staySummaries[user.staySummaries.length - 1] // Get the latest one
-      : null;
-
-    return this.profileMapper.mapToCompleteProfile({
-      user,
-      bookingPreferences: user.bookingPreferences,
-      activeBooking,
-      payments,
-      servicesUsed,
-      staySummary: latestStaySummary, 
-    });
+  if (!user) {
+    throw new NotFoundException('User not found');
   }
+
+  this.profileValidator.ensureUserIsVerified(user);
+
+  const [activeBooking, payments, servicesUsed] = await Promise.all([
+    this.profileDataProvider.getActiveBooking(userId),
+    this.profileDataProvider.getUserPayments(userId),
+    this.profileDataProvider.getUserServices(userId),
+  ]);
+
+  // Get the latest stay summary
+  const latestStaySummary = user.staySummaries && user.staySummaries.length > 0
+    ? user.staySummaries[user.staySummaries.length - 1]
+    : null;
+
+  // The mapper now generates static payment history internally
+  return this.profileMapper.mapToCompleteProfile({
+    user,
+    bookingPreferences: user.bookingPreferences,
+    activeBooking,
+    payments,
+    servicesUsed,
+    staySummary: latestStaySummary,
+  });
+}
 
   async updatePersonalDetails(
     userId: string,
