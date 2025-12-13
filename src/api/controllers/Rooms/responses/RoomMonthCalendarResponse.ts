@@ -16,9 +16,6 @@ export class RoomMonthCalendarItem {
   @ApiProperty({ example: 2025 })
   year: number;
 
-  @ApiProperty({ example: 12 })
-  monthNumber: number;
-
   @ApiProperty({ example: true })
   disabled: boolean;
 
@@ -31,7 +28,6 @@ export class RoomMonthCalendarItem {
     label: string,
     labelAr: string,
     year: number,
-    monthNumber: number,
     disabled: boolean,
     disabledReason?: string
   ) {
@@ -40,7 +36,7 @@ export class RoomMonthCalendarItem {
     this.label = label;
     this.labelAr = labelAr;
     this.year = year;
-    this.monthNumber = monthNumber;
+
     this.disabled = disabled;
     this.disabledReason = disabledReason;
   }

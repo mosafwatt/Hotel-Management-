@@ -9,6 +9,7 @@ import { PackageResponse } from './responses/PackageResponse';
 import { SuccessMessageResponse } from '../responses/SuccessMessageResponse';
 import { Package } from '../../models/Package.entity';
 import { LocalizationHelper } from '../../../common/helpers/localization.helper';
+import { PackageWithCalendarResponse } from './responses/PackageWithCalendarResponse';
 
 @ApiTags('Packages')
 @Controller('packages')
@@ -101,22 +102,24 @@ export class PackagesController {
     return packages.map(pkg => this.mapPackageToResponse(pkg, lang, currency));
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Get package by ID' })
+@Get(':id')
+  @ApiOperation({ summary: 'Get package by ID with 12-month calendar' })
   @ApiHeader({ name: 'Accept-Language', required: false, example: 'en' })
   @ApiHeader({ name: 'Currency', required: false, example: 'SAR' })
-  @ApiResponse({ status: 200, type: PackageResponse })
+  @ApiResponse({ status: 200, type: PackageWithCalendarResponse })
   @ApiResponse({ status: 404, description: 'Package not found' })
   async findOne(
     @Param('id') id: string,
     @Headers('Accept-Language') lang: string = 'en',
     @Headers('Currency') currency: string = 'SAR'
-  ): Promise<PackageResponse> {
+  ): Promise<PackageWithCalendarResponse> {
     const pkg = await this.packageService.findOne(id);
-    return this.mapPackageToResponse(pkg, lang, currency);
-  }
+    const calendar = await this.packageService.getPackageCalendarForNext12Months(id, lang, currency);
+    const packageResponse = this.mapPackageToResponse(pkg, lang, currency);
 
-  // ============ Helper Methods ============
+  return new PackageWithCalendarResponse(packageResponse, calendar);
+  }
+ // ============ Helper Methods ============
   private mapPackageToResponse(pkg: Package, lang: string, currency: string): PackageResponse {
     const price = LocalizationHelper.getLocalizedPrice(pkg, currency);
     const currencyStr = LocalizationHelper.getLocalizedCurrency(pkg, lang, currency);
@@ -136,4 +139,5 @@ export class PackagesController {
       pkg.bedType
     );
   }
+
 }

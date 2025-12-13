@@ -210,7 +210,7 @@ private formatRoomDetails(room: Rooms, lang: string = 'en'): RoomDetails {
   async getCalendarAvailabilityByMonth(
     building: BuildingType,
     selectedMonths: string[],
-    facilities?: string[], // This will be UserFacility enum values
+    facilities?: string[],
     lang = 'en',
     currency = 'SAR'
   ) {
@@ -316,7 +316,6 @@ async getRoomCalendarForNext12Months(roomId: string, lang: string = 'en'): Promi
       monthNames[monthIndex],
       arabicMonthNames[monthIndex],
       year,
-      monthNumber,
       disabled,
       disabled ? disabledReason : undefined
     ));

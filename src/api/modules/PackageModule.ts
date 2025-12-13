@@ -6,10 +6,12 @@ import { Package } from '../models/Package.entity';
 import { Facility  } from '../models/Facilities.entity';
 import { Building } from '../models/Building.entity';
 import { DigitalOceanSpacesProvider } from '../../providers/DigitalOceanSpacesProvider';
+import { Rooms } from '../models/Room.entity';
+import { Booking } from '../models/Booking.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Package, Building, Facility])
+    TypeOrmModule.forFeature([Package, Building, Facility, Rooms, Booking]),
   ],
   controllers: [PackagesController],
   providers: [PackageService, DigitalOceanSpacesProvider],
