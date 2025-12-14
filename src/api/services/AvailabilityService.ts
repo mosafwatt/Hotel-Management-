@@ -15,6 +15,10 @@ import { RoomMonthResponse } from '../controllers/Rooms/responses/CalendarAvaila
 import { RoomWithCalendarResponse } from '../controllers/Rooms/responses/RoomFullResponse';
 import { RoomMonthCalendarItem } from '../controllers/Rooms/responses/RoomMonthCalendarResponse';
 import { RoomDetails } from '../controllers/Rooms/responses/RoomFullResponse';
+import { FACILITY_MAPPING} from '../controllers/Rooms/mappers/facility-mapping';
+import { UserFacility } from '../controllers/Rooms/enums/facility.enum';
+
+
 
 @Injectable()
 export class AvailabilityService {
@@ -267,7 +271,7 @@ const missingRoomIds = allRooms
 
     const monthsData = await Promise.all(
       selectedMonths.map((monthStr, idx) =>
-        this.processMonth(monthStr, idx, buildingData.rooms, dbFilters, lang, currency)
+      this.processMonth(monthStr, idx, buildingData.rooms, facilities || [], lang, currency)
       )
     );
 
@@ -724,12 +728,11 @@ async getRoomCalendarForNext12Months(roomId: string, lang: string = 'en'): Promi
   private countBookedRoomsOnDate(bookings: Booking[], roomIds: string[], date: Date): number {
     return bookings.filter(b => b.checkInDate <= date && b.checkOutDate > date && b.roomId && roomIds.includes(b.roomId)).length;
   }
-
 private async processMonth(
   monthStr: string,
   index: number,
   rooms: Rooms[],
-  dbFilters: { facilityTypes: string[], facilityIds: string[], roomProperties: string[] }, // Changed parameter type
+  userFacilities: string[],
   lang: string,
   currency: string
 ) {
@@ -742,40 +745,42 @@ private async processMonth(
   const conflictingBookings = await this.getConflictingBookings(roomIds, startDate, endDate);
   const bookedRoomIds = new Set(conflictingBookings.map(b => b.roomId).filter(Boolean));
 
-rooms.forEach(room => {
-});
-let availableRooms = rooms.filter(r => r.isAvailable && !bookedRoomIds.has(r.id))
+  let availableRooms = rooms.filter(r => r.isAvailable && !bookedRoomIds.has(r.id));
 
   // Apply facility filters if any exist
-  if (dbFilters.facilityTypes.length > 0 || dbFilters.facilityIds.length > 0 || dbFilters.roomProperties.length > 0) {
+  if (userFacilities && userFacilities.length > 0) {
     availableRooms = availableRooms.filter(room => {
-      // Check room properties (e.g., showWifi)
-      if (dbFilters.roomProperties.length > 0) {
-        const hasRoomProperty = dbFilters.roomProperties.some(prop => {
-          return room[prop] === true;
-        });
-        if (!hasRoomProperty) return false;
-      }
+      const roomFacilityTypes = room.facilities ? room.facilities.map(f => f.facilityType) : [];
+      const roomFacilityIds = room.facilities ? room.facilities.map(f => f.id) : [];
 
-      // Check facility types
-      if (dbFilters.facilityTypes.length > 0 && room.facilities) {
-        const roomFacilityTypes = room.facilities.map(f => f.facilityType);
-        const hasFacilityType = dbFilters.facilityTypes.some(type =>
-        roomFacilityTypes.includes(type as any)
-        );
-        if (!hasFacilityType) return false;
-      }
+      // Check each requested facility category separately
+      return userFacilities.every(userFacility => {
+        const mapping = FACILITY_MAPPING[userFacility as UserFacility];
+        if (!mapping) return false;
 
-      // Check specific facility IDs
-      if (dbFilters.facilityIds.length > 0 && room.facilities) {
-        const roomFacilityIds = room.facilities.map(f => f.id);
-        const hasFacilityId = dbFilters.facilityIds.some(id =>
-          roomFacilityIds.includes(id)
-        );
-        if (!hasFacilityId) return false;
-      }
+        // Check room property (e.g., showWifi)
+        if (mapping.isRoomProperty && room[mapping.isRoomProperty] !== true) {
+          return false;
+        }
 
-      return true;
+        // Check facility types - room needs at least ONE of the types for this facility category
+        if (mapping.dbFacilityTypes.length > 0) {
+          const hasType = mapping.dbFacilityTypes.some(type =>
+    roomFacilityTypes.includes(type as any)
+          );
+          if (!hasType) return false;
+        }
+
+        // Check facility IDs - room needs at least ONE of the IDs for this facility category
+        if (mapping.dbFacilityIds.length > 0) {
+          const hasId = mapping.dbFacilityIds.some(id =>
+            roomFacilityIds.includes(id)
+          );
+          if (!hasId) return false;
+        }
+
+        return true;
+      });
     });
   }
 

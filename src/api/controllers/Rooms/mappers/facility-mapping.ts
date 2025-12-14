@@ -9,12 +9,7 @@ export interface FacilityMapping {
 export const FACILITY_MAPPING: Record<UserFacility, FacilityMapping> = {
   [UserFacility.FOOD]: {
     dbFacilityTypes: ['food_beverages'],
-    dbFacilityIds: [
-      '376a852d-0360-4fc5-ba84-8e676e2d0d7b', // Coffee Capsules
-      '755e061f-d531-4599-a416-d1549533e73d', // Coffee Creamer
-      'cde9318b-dcb7-428c-8d04-fd9b81d23789', // Coffee Spoon
-      '7f67b5f8-64df-485f-9008-51aafad5dd72'  // Water
-    ]
+    dbFacilityIds: []
   },
   [UserFacility.WIFI]: {
     dbFacilityTypes: [],
@@ -23,37 +18,27 @@ export const FACILITY_MAPPING: Record<UserFacility, FacilityMapping> = {
   },
   [UserFacility.RELAXATION]: {
     dbFacilityTypes: ['amenities'],
-    dbFacilityIds: [
-      'd1fe3e1d-63f2-4c2a-8520-9f5e2545a992' // Amenities parent
-    ]
+    dbFacilityIds: []
   },
   [UserFacility.LAUNDRY]: {
     dbFacilityTypes: ['laundry_service'],
-    dbFacilityIds: [
-      '32af0d46-958e-486d-b479-0580cfbbc905' // Laundry Service parent
-    ]
+    dbFacilityIds: []
   },
   [UserFacility.ROOM_SERVICE]: {
     dbFacilityTypes: ['room_service'],
-    dbFacilityIds: [
-      'f646ba48-f7e6-4b48-9d7a-303cfcacc506' // Room Service parent
-    ]
+    dbFacilityIds: []
   },
   [UserFacility.SWIMMING]: {
-    dbFacilityTypes: [ 'amenities' ],
+    dbFacilityTypes: [], // Don't check by type
     dbFacilityIds: ['440a26dc-3275-461d-ab04-f17c38c03aa2']
   },
   [UserFacility.CLEANLINESS]: {
     dbFacilityTypes: ['hygiene_toiletries'],
-    dbFacilityIds: [
-      'd1fe3e1d-63f2-4c2a-8520-9f5e2545a992' // Amenities parent (contains hygiene items)
-    ]
+    dbFacilityIds: []
   },
   [UserFacility.PORTER]: {
     dbFacilityTypes: ['luggage_service'],
-    dbFacilityIds: [
-      '7433b426-b5fd-4754-9597-9837aef33fd9' // Luggage Service parent
-    ]
+    dbFacilityIds: []
   }
 };
 
