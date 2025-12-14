@@ -242,13 +242,25 @@ private parsePrice(price: any): number {
     }
 
     const buildingData = await this.buildingRepository.findOne({
-      where: { type: building, isActive: true },
-      relations: ['rooms', 'rooms.facilities']
-    });
+    where: { type: building, isActive: true },
+    relations: ['rooms', 'rooms.facilities']
+  });
 
-    if (!buildingData?.rooms) {
-      return { building, months: this.createEmptyMonthsResponse(selectedMonths, lang) };
-    }
+
+  if (!buildingData?.rooms) {
+    return { building, months: this.createEmptyMonthsResponse(selectedMonths, lang) };
+  }
+
+  const allRooms = await this.roomRepository.find({
+  where: { buildingType: building, isAvailable: true }
+});
+
+// Compare with buildingData.rooms
+const missingRoomIds = allRooms
+  .map(r => r.id)
+  .filter(id => !buildingData?.rooms?.some(br => br.id === id));
+
+
 
     // Map user facilities to database filters
     const dbFilters = mapUserFacilitiesToDbFilters(facilities || []);
@@ -730,7 +742,9 @@ private async processMonth(
   const conflictingBookings = await this.getConflictingBookings(roomIds, startDate, endDate);
   const bookedRoomIds = new Set(conflictingBookings.map(b => b.roomId).filter(Boolean));
 
-  let availableRooms = rooms.filter(r => r.isActive && r.isAvailable && !bookedRoomIds.has(r.id));
+rooms.forEach(room => {
+});
+let availableRooms = rooms.filter(r => r.isAvailable && !bookedRoomIds.has(r.id))
 
   // Apply facility filters if any exist
   if (dbFilters.facilityTypes.length > 0 || dbFilters.facilityIds.length > 0 || dbFilters.roomProperties.length > 0) {

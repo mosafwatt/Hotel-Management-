@@ -126,8 +126,7 @@ export function mapUserFacilitiesToDbFilters(userFacilities: string[]) {
       }
     }
   });
-
-  return {
+    return {
     facilityTypes: [...new Set(facilityTypes)],
     facilityIds: [...new Set(facilityIds)],
     roomProperties: [...new Set(roomProperties)]
