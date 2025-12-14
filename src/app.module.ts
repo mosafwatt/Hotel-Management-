@@ -29,7 +29,7 @@ import { NotificationsModule } from './api/modules/NotificationsModule';
         limit: env.rateLimit.limit,
       },
     ]),
-    //AuthModule,
+    AuthModule,
     RoomsModule,
     PackagesModule,
     BuildingsModule,
