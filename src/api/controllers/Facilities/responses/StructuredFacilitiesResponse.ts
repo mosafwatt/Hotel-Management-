@@ -4,13 +4,22 @@ export class FacilityItemDto {
   titleAr?: string;
   titleEn?: string;
   priceSar?: number;
+  quantity?: number;
 
-  constructor(id: string, title: string, titleAr?: string, titleEn?: string, priceSar?: number) {
+  constructor(
+    id: string,
+    title: string,
+    titleAr?: string,
+    titleEn?: string,
+    priceSar?: number,
+    quantity?: number
+  ) {
     this.id = id;
     this.title = title;
     this.titleAr = titleAr;
     this.titleEn = titleEn;
     this.priceSar = priceSar;
+    this.quantity = quantity;
   }
 }
 

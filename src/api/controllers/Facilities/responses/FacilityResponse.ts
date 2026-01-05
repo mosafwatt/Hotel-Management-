@@ -17,12 +17,27 @@ export class FacilityItemDto {
   @ApiProperty({ example: 120.00, required: false })
   priceSar?: number;
 
-  constructor(id: string, title: string, titleAr?: string, titleEn?: string, priceSar?: number) {
+  @ApiProperty({
+    example: 1,
+    required: false,
+    description: 'Quantity for this item (only for hygiene_toiletries and food_beverages)'
+  })
+  quantity?: number;
+
+  constructor(
+    id: string,
+    title: string,
+    titleAr?: string,
+    titleEn?: string,
+    priceSar?: number,
+    quantity?: number
+  ) {
     this.id = id;
     this.title = title;
     this.titleAr = titleAr;
     this.titleEn = titleEn;
     this.priceSar = priceSar;
+    this.quantity = quantity;
   }
 }
 
@@ -55,6 +70,13 @@ export class FacilityOptionResponse {
   @ApiProperty({ example: 120.00, required: false })
   priceSar?: number;
 
+  @ApiProperty({
+    example: 1,
+    required: false,
+    description: 'Quantity for this option'
+  })
+  quantity?: number;
+
   @ApiProperty({ example: 'Description', required: false })
   description?: string;
 
@@ -70,6 +92,7 @@ export class FacilityOptionResponse {
     titleAr: string,
     titleEn: string,
     priceSar?: number,
+    quantity?: number,
     description?: string,
     descriptionAr?: string,
     descriptionEn?: string
@@ -79,6 +102,7 @@ export class FacilityOptionResponse {
     this.titleAr = titleAr;
     this.titleEn = titleEn;
     this.priceSar = priceSar;
+    this.quantity = quantity;
     this.description = description;
     this.descriptionAr = descriptionAr;
     this.descriptionEn = descriptionEn;
@@ -101,6 +125,13 @@ export class SubItemResponse {
   @ApiProperty({ example: 120.00, required: false })
   priceSar?: number;
 
+  @ApiProperty({
+    example: 1,
+    required: false,
+    description: 'Quantity for this sub-item'
+  })
+  quantity?: number;
+
   @ApiProperty({ example: 'quick', required: false })
   serviceType?: string;
 
@@ -110,6 +141,7 @@ export class SubItemResponse {
     titleAr: string,
     titleEn: string,
     priceSar?: number,
+    quantity?: number,
     serviceType?: string
   ) {
     this.id = id;
@@ -117,6 +149,7 @@ export class SubItemResponse {
     this.titleAr = titleAr;
     this.titleEn = titleEn;
     this.priceSar = priceSar;
+    this.quantity = quantity;
     this.serviceType = serviceType;
   }
 }
@@ -142,6 +175,13 @@ export class FacilityItemResponse {
 
   @ApiProperty({ example: '120.00 SAR', required: false })
   price?: string;
+
+  @ApiProperty({
+    example: 1,
+    required: false,
+    description: 'Quantity for the item (only for hygiene_toiletries and food_beverages)'
+  })
+  quantity?: number;
 
   @ApiProperty({ example: 'Description', required: false })
   description?: string;
@@ -175,6 +215,7 @@ export class FacilityItemResponse {
     facilityType: string,
     icon?: string,
     price?: string,
+    quantity?: number,
     description?: string,
     descriptionAr?: string,
     descriptionEn?: string,
@@ -191,6 +232,7 @@ export class FacilityItemResponse {
     this.facilityType = facilityType;
     this.icon = icon;
     this.price = price;
+    this.quantity = quantity;
     this.description = description;
     this.descriptionAr = descriptionAr;
     this.descriptionEn = descriptionEn;
@@ -251,7 +293,6 @@ export class DropdownItemDto {
     this.options = options;
   }
 }
-
 
 export class StructuredFacilitiesResponse {
   @ApiProperty({ type: AmenitiesGroupDto })

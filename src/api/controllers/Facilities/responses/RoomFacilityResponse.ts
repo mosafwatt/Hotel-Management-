@@ -18,6 +18,7 @@ export class RoomFacilityResponse {
     facilityType: string;
     icon?: string;
     priceSar?: number;
+    quantity?: number;
   }>;
 
   @ApiProperty({ example: 2 })
@@ -34,6 +35,7 @@ export class RoomFacilityResponse {
       facilityType: string;
       icon?: string;
       priceSar?: number;
+      quantity?: number;
     }>
   ) {
     this.roomId = roomId;
@@ -163,6 +165,7 @@ export class RoomFacilityUpdateResponse {
     name: string;
     nameAr: string;
     facilityType: string;
+    quantity?: number;
   }>;
 
   @ApiProperty({ example: 'Facilities added successfully' })
@@ -177,6 +180,7 @@ export class RoomFacilityUpdateResponse {
       name: string;
       nameAr: string;
       facilityType: string;
+      quantity?: number;
     }>,
     message: string
   ) {

@@ -76,6 +76,21 @@ export class Facility {
   @Index()
   parentId: string;
 
+  @Column({
+    name: 'quantity',
+    type: 'int',
+    default: 1,
+    nullable: true
+  })
+  quantity: number;
+
+  @Column({
+    name: 'has_quantity',
+    type: 'boolean',
+    default: false
+  })
+  hasQuantity: boolean;
+
   // Self-referencing relationship
   @ManyToOne(() => Facility, (facility) => facility.children)
   @JoinColumn({ name: 'parent_id' })

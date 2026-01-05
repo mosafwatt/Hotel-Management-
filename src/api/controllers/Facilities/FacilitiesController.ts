@@ -22,6 +22,7 @@ import {
 
 import { ArrayHelper } from '../../../common/helpers/array.helper';
 import { LocalizationHelper } from '../../../common/helpers/localization.helper';
+import { FacilityType } from '../../models/Facilities.entity';
 
 @ApiTags('Facilities')
 @Controller('facilities')
@@ -205,6 +206,7 @@ export class FacilitiesController {
       titleAr: opt.titleAr,
       titleEn: opt.titleEn,
       priceSar: opt.priceSar,
+      quantity: opt.quantity || 1, // Add quantity for options
       description: LocalizationHelper.getLocalizedField(opt, 'description', lang),
       descriptionAr: opt.descriptionAr,
       descriptionEn: opt.descriptionEn
@@ -216,10 +218,18 @@ export class FacilitiesController {
       titleAr: child.titleAr,
       titleEn: child.titleEn,
       priceSar: child.priceSar,
-      serviceType: child.serviceType
+      serviceType: child.serviceType,
+      quantity: child.quantity || 1
     })) || [];
 
     const price = facility.priceSar ? `${facility.priceSar} SAR` : undefined;
+
+    // Determine if we should include quantity in response
+    let quantity: number | undefined;
+    if (facility.facilityType === FacilityType.HYGIENE_TOILETRIES ||
+        facility.facilityType === FacilityType.FOOD_BEVERAGES) {
+      quantity = facility.quantity || 1;
+    }
 
     return new FacilityItemResponse(
       facility.id,
@@ -229,6 +239,7 @@ export class FacilitiesController {
       facility.facilityType,
       facility.icon,
       price,
+      quantity,
       description,
       facility.descriptionAr,
       facility.descriptionEn,
@@ -241,12 +252,22 @@ export class FacilitiesController {
   }
 
   private mapRoomFacilityUpdateResponse(room: any, lang: string, message: string): RoomFacilityUpdateResponse {
-    const facilities = room.facilities?.map(f => ({
-      id: f.id,
-      name: LocalizationHelper.getLocalizedField(f, 'title', lang),
-      nameAr: f.titleAr,
-      facilityType: f.facilityType
-    })) || [];
+    const facilities = room.facilities?.map(f => {
+      // Determine if we should include quantity
+      let quantity: number | undefined;
+      if (f.facilityType === FacilityType.HYGIENE_TOILETRIES ||
+          f.facilityType === FacilityType.FOOD_BEVERAGES) {
+        quantity = f.quantity || 1;
+      }
+
+      return {
+        id: f.id,
+        name: LocalizationHelper.getLocalizedField(f, 'title', lang),
+        nameAr: f.titleAr,
+        facilityType: f.facilityType,
+        quantity // Add quantity to room facility response
+      };
+    }) || [];
 
     return new RoomFacilityUpdateResponse(
       room.id,

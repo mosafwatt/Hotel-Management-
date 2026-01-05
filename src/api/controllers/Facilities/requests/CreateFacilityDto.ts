@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsString, IsNotEmpty, IsOptional, IsArray, IsEnum, ValidateNested, IsNumber, IsObject } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsArray, IsEnum, ValidateNested, IsNumber, IsInt, Min } from 'class-validator';
 
 export enum FacilityType {
   LAUNDRY_SERVICE = 'laundry_service',
@@ -47,6 +47,16 @@ export class FacilityOptionDto {
   @IsOptional()
   priceSar?: number;
 
+  @ApiProperty({
+    example: 1,
+    required: false,
+    description: 'Quantity for this option (default: 1)'
+  })
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  quantity?: number = 1;
+
   @ApiProperty({ example: 'Description', required: false })
   @IsString()
   @IsOptional()
@@ -78,6 +88,16 @@ export class SubItemDto {
   @IsNumber()
   @IsOptional()
   priceSar?: number;
+
+  @ApiProperty({
+    example: 1,
+    required: false,
+    description: 'Quantity for this sub-item (default: 1)'
+  })
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  quantity?: number = 1;
 
   @ApiProperty({
     enum: ServiceType,
@@ -114,6 +134,16 @@ export class CreateFacilityDto {
   @IsNumber()
   @IsOptional()
   priceSar?: number;
+
+  @ApiProperty({
+    example: 1,
+    required: false,
+    description: 'Quantity for the item (default: 1, applies to hygiene_toiletries and food_beverages)'
+  })
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  quantity?: number = 1;
 
   @ApiProperty({ example: 'Description', required: false })
   @IsString()

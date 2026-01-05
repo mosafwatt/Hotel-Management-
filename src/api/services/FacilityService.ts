@@ -22,16 +22,25 @@ export class FacilityService {
     private readonly roomRepository: Repository<Rooms>,
   ) {
         this.logger = new Logger('RoomFacilityService');
-
   }
 
   async create(createFacilityDto: CreateFacilityDto): Promise<Facility> {
+    // Set default quantity to 1 if not provided
+    if (createFacilityDto.quantity === undefined) {
+      createFacilityDto.quantity = 1;
+    }
+
     const facility = this.facilityRepository.create(createFacilityDto);
     const savedFacility = await this.facilityRepository.save(facility);
 
     // Create options if provided
     if (createFacilityDto.options && createFacilityDto.options.length > 0) {
       const options = createFacilityDto.options.map(optionDto => {
+        // Set default quantity to 1 for options if not provided
+        if (optionDto.quantity === undefined) {
+          optionDto.quantity = 1;
+        }
+
         const option = this.facilityOptionRepository.create({
           ...optionDto,
           facilityId: savedFacility.id,
@@ -44,6 +53,11 @@ export class FacilityService {
     // Handle subItems (children facilities)
     if (createFacilityDto.subItems && createFacilityDto.subItems.length > 0) {
       const subItems = createFacilityDto.subItems.map(subItemDto => {
+        // Set default quantity to 1 for sub-items if not provided
+        if (subItemDto.quantity === undefined) {
+          subItemDto.quantity = 1;
+        }
+
         const subItem = this.facilityRepository.create({
           ...subItemDto,
           parentId: savedFacility.id,
@@ -60,102 +74,133 @@ export class FacilityService {
     });
   }
 
-async getStructuredFacilities(lang: string = 'en'): Promise<StructuredFacilitiesDto> {
-  const facilities = await this.facilityRepository.find({
-    where: { isActive: true },
-    relations: ['options', 'children'],
-    order: { orderIndex: 'ASC' },
-  });
+  async getStructuredFacilities(lang: string = 'en'): Promise<StructuredFacilitiesDto> {
+    const facilities = await this.facilityRepository.find({
+      where: { isActive: true },
+      relations: ['options', 'children'],
+      order: { orderIndex: 'ASC' },
+    });
 
-  const structuredData = new StructuredFacilitiesDto();
+    const structuredData = new StructuredFacilitiesDto();
 
-  // Helper function to get localized title
-  const getLocalizedTitle = (facility: Facility, lang: string) => {
-    return lang === 'ar' ? facility.titleAr : facility.titleEn;
-  };
+    // Helper function to get localized title
+    const getLocalizedTitle = (facility: Facility, lang: string) => {
+      return lang === 'ar' ? facility.titleAr : facility.titleEn;
+    };
 
-  // Helper function to create item
-  const createItem = (facility: Facility) => ({
-    id: facility.id,
-    title: getLocalizedTitle(facility, lang),
-  });
-
-  // Process all facilities
-  for (const facility of facilities) {
-    // AMENITIES: Group by type
-    if (facility.facilityType === FacilityType.HYGIENE_TOILETRIES) {
-      structuredData.hygieneAndToiletries.push(createItem(facility));
-    }
-    else if (facility.facilityType === FacilityType.FOOD_BEVERAGES) {
-      structuredData.foodAndBeverages.push(createItem(facility));
-    }
-
-    // ROOM SERVICE: Include items that are children of the main room service
-    else if (facility.facilityType === FacilityType.ROOM_SERVICE && facility.parentId) {
-      structuredData.roomServiceList.push(createItem(facility));
-    }
-
-    // LUGGAGE SERVICE: Include items that are children of the main luggage service
-    else if (facility.facilityType === FacilityType.LUGGAGE_SERVICE && facility.parentId) {
-      structuredData.luggageServiceList.push(createItem(facility));
-    }
-
-    // LAUNDRY: Include laundry items with service_category
-    else if (facility.facilityType === FacilityType.LAUNDRY_SERVICE &&
-             facility.serviceCategory &&
-             facility.hasOptions) {
-      const options = facility.options?.map(opt => ({
-        id: opt.id,
-        title: lang === 'ar' ? opt.titleAr : opt.titleEn,
-        values: lang === 'ar' ? opt.titleAr : opt.titleEn,
-      })) || [];
-
-      const dropdownItem = {
-        ...createItem(facility),
-        options,
+    // Helper function to create item with quantity
+    const createItem = (facility: Facility) => {
+      const item: any = {
+        id: facility.id,
+        title: getLocalizedTitle(facility, lang),
+        titleAr: facility.titleAr,
+        titleEn: facility.titleEn,
+        priceSar: facility.priceSar
       };
 
-      switch (facility.serviceCategory) {
-        case ServiceCategory.LAUNDRY_MEN:
-          structuredData.dropdownMenList.push(dropdownItem);
-          break;
-        case ServiceCategory.LAUNDRY_WOMEN:
-          structuredData.dropdownWomenList.push(dropdownItem);
-          break;
-        case ServiceCategory.LAUNDRY_KIDS:
-          structuredData.dropdownKidsList.push(dropdownItem);
-          break;
+      // Only add quantity for hygiene_toiletries and food_beverages
+      if (facility.facilityType === FacilityType.HYGIENE_TOILETRIES ||
+          facility.facilityType === FacilityType.FOOD_BEVERAGES) {
+        item.quantity = facility.quantity || 1;
+      }
+
+      return item;
+    };
+
+    // Process all facilities
+    for (const facility of facilities) {
+      // AMENITIES: Group by type
+      if (facility.facilityType === FacilityType.HYGIENE_TOILETRIES) {
+        structuredData.hygieneAndToiletries.push(createItem(facility));
+      }
+      else if (facility.facilityType === FacilityType.FOOD_BEVERAGES) {
+        structuredData.foodAndBeverages.push(createItem(facility));
+      }
+
+      // ROOM SERVICE: Include items that are children of the main room service
+      else if (facility.facilityType === FacilityType.ROOM_SERVICE && facility.parentId) {
+        // Room service items don't need quantity
+        structuredData.roomServiceList.push({
+          id: facility.id,
+          title: getLocalizedTitle(facility, lang),
+          titleAr: facility.titleAr,
+          titleEn: facility.titleEn,
+          priceSar: facility.priceSar
+        });
+      }
+
+      // LUGGAGE SERVICE: Include items that are children of the main luggage service
+      else if (facility.facilityType === FacilityType.LUGGAGE_SERVICE && facility.parentId) {
+        // Luggage service items don't need quantity
+        structuredData.luggageServiceList.push({
+          id: facility.id,
+          title: getLocalizedTitle(facility, lang),
+          titleAr: facility.titleAr,
+          titleEn: facility.titleEn,
+          priceSar: facility.priceSar
+        });
+      }
+
+      // LAUNDRY: Include laundry items with service_category
+      else if (facility.facilityType === FacilityType.LAUNDRY_SERVICE &&
+               facility.serviceCategory &&
+               facility.hasOptions) {
+        const options = facility.options?.map(opt => ({
+          id: opt.id,
+          title: lang === 'ar' ? opt.titleAr : opt.titleEn,
+          values: lang === 'ar' ? opt.titleAr : opt.titleEn,
+        })) || [];
+
+        const dropdownItem = {
+          id: facility.id,
+          title: getLocalizedTitle(facility, lang),
+          titleAr: facility.titleAr,
+          titleEn: facility.titleEn,
+          priceSar: facility.priceSar,
+          options,
+        };
+
+        switch (facility.serviceCategory) {
+          case ServiceCategory.LAUNDRY_MEN:
+            structuredData.dropdownMenList.push(dropdownItem);
+            break;
+          case ServiceCategory.LAUNDRY_WOMEN:
+            structuredData.dropdownWomenList.push(dropdownItem);
+            break;
+          case ServiceCategory.LAUNDRY_KIDS:
+            structuredData.dropdownKidsList.push(dropdownItem);
+            break;
+        }
       }
     }
+
+    // Sort all lists by orderIndex
+    structuredData.hygieneAndToiletries.sort((a, b) => {
+      const facilityA = facilities.find(f => f.id === a.id);
+      const facilityB = facilities.find(f => f.id === b.id);
+      return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
+    });
+
+    structuredData.foodAndBeverages.sort((a, b) => {
+      const facilityA = facilities.find(f => f.id === a.id);
+      const facilityB = facilities.find(f => f.id === b.id);
+      return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
+    });
+
+    structuredData.roomServiceList.sort((a, b) => {
+      const facilityA = facilities.find(f => f.id === a.id);
+      const facilityB = facilities.find(f => f.id === b.id);
+      return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
+    });
+
+    structuredData.luggageServiceList.sort((a, b) => {
+      const facilityA = facilities.find(f => f.id === a.id);
+      const facilityB = facilities.find(f => f.id === b.id);
+      return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
+    });
+
+    return structuredData;
   }
-
-  // Sort all lists by orderIndex
-  structuredData.hygieneAndToiletries.sort((a, b) => {
-    const facilityA = facilities.find(f => f.id === a.id);
-    const facilityB = facilities.find(f => f.id === b.id);
-    return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
-  });
-
-  structuredData.foodAndBeverages.sort((a, b) => {
-    const facilityA = facilities.find(f => f.id === a.id);
-    const facilityB = facilities.find(f => f.id === b.id);
-    return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
-  });
-
-  structuredData.roomServiceList.sort((a, b) => {
-    const facilityA = facilities.find(f => f.id === a.id);
-    const facilityB = facilities.find(f => f.id === b.id);
-    return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
-  });
-
-  structuredData.luggageServiceList.sort((a, b) => {
-    const facilityA = facilities.find(f => f.id === a.id);
-    const facilityB = facilities.find(f => f.id === b.id);
-    return (facilityA?.orderIndex || 0) - (facilityB?.orderIndex || 0);
-  });
-
-  return structuredData;
-}
 
   async getLaundryServices(lang: string = 'en'): Promise<any> {
     const laundryFacilities = await this.facilityRepository.find({
@@ -228,6 +273,13 @@ async getStructuredFacilities(lang: string = 'en'): Promise<StructuredFacilities
 
     if (!facility) {
       throw new NotFoundException(`Facility with ID ${id} not found`);
+    }
+
+    // If quantity is not provided in update, keep existing value or default to 1
+    if (updateFacilityDto.quantity === undefined &&
+        (facility.facilityType === FacilityType.HYGIENE_TOILETRIES ||
+         facility.facilityType === FacilityType.FOOD_BEVERAGES)) {
+      updateFacilityDto.quantity = facility.quantity || 1;
     }
 
     Object.assign(facility, updateFacilityDto);
@@ -395,6 +447,7 @@ async getStructuredFacilities(lang: string = 'en'): Promise<StructuredFacilities
       facilityType: string;
       icon?: string;
       priceSar?: number;
+      quantity?: number; // Add quantity to room facilities response
     }>;
   }> {
     const room = await this.roomRepository.findOne({
@@ -406,14 +459,24 @@ async getStructuredFacilities(lang: string = 'en'): Promise<StructuredFacilities
       throw new NotFoundException('Room not found');
     }
 
-    const facilities = (room.facilities || []).map(facility => ({
-      id: facility.id,
-      name: lang === 'ar' ? facility.titleAr : facility.titleEn,
-      nameAr: facility.titleAr,
-      facilityType: facility.facilityType,
-      icon: facility.icon,
-      priceSar: facility.priceSar
-    }));
+    const facilities = (room.facilities || []).map(facility => {
+      const facilityData: any = {
+        id: facility.id,
+        name: lang === 'ar' ? facility.titleAr : facility.titleEn,
+        nameAr: facility.titleAr,
+        facilityType: facility.facilityType,
+        icon: facility.icon,
+        priceSar: facility.priceSar
+      };
+
+      // Only add quantity for hygiene_toiletries and food_beverages
+      if (facility.facilityType === FacilityType.HYGIENE_TOILETRIES ||
+          facility.facilityType === FacilityType.FOOD_BEVERAGES) {
+        facilityData.quantity = facility.quantity || 1;
+      }
+
+      return facilityData;
+    });
 
     return {
       roomId,
@@ -548,5 +611,4 @@ async getStructuredFacilities(lang: string = 'en'): Promise<StructuredFacilities
       existingFacilities: existingFacilityIds
     };
   }
-
 }
